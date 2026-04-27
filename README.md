@@ -68,7 +68,7 @@ The prototype uses transparent deterministic scoring so judges can inspect the l
 - **Answer signal:** asks one applied scenario question per required skill, then scores answer specificity using skill keywords, concrete experience signals, and uncertainty language.
 - **Combined score:** `35% resume evidence + 65% conversational answer evidence`.
 - **Levels:** `Strong >= 4.1`, `Developing >= 3.0`, `Gap < 3.0`.
-- **Learning plan:** prioritizes gaps and developing skills, recommends adjacent skills, curated resources, and estimated completion time.
+- **Learning plan:** prioritizes gaps and developing skills, recommends adjacent skills, linked online courses/resources, and estimated completion time.
 
 ## Repository Submission Checklist
 

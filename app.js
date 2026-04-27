@@ -8,8 +8,9 @@ const SKILL_LIBRARY = {
       "Describe a Python project where you had to process messy data or automate a workflow. What libraries did you choose, and how did you handle errors or edge cases?",
     keywords: ["pandas", "numpy", "api", "test", "exception", "logging", "dataframe", "automation", "validation"],
     resources: [
-      ["Python Data Analysis", "Kaggle Python + Pandas micro-courses", "8-10 hours"],
-      ["Production Python", "FastAPI official tutorial", "6-8 hours"]
+      ["Python foundations", "Kaggle Learn Python", "4-6 hours", "https://www.kaggle.com/learn/python"],
+      ["Data analysis practice", "Kaggle Learn Pandas", "4-6 hours", "https://www.kaggle.com/learn/pandas"],
+      ["Production APIs", "FastAPI official tutorial", "6-8 hours", "https://fastapi.tiangolo.com/tutorial/"]
     ]
   },
   sql: {
@@ -21,8 +22,9 @@ const SKILL_LIBRARY = {
       "A hiring manager asks for weekly active users by cohort and wants the trend split by plan type. How would you structure the SQL and validate the result?",
     keywords: ["join", "group by", "window", "cohort", "cte", "index", "aggregate", "validate", "null"],
     resources: [
-      ["SQL practice", "Mode SQL Tutorial intermediate analytics", "5-7 hours"],
-      ["Query design", "PostgreSQL docs: aggregate and window functions", "4-6 hours"]
+      ["SQL practice", "Mode SQL Tutorial", "5-7 hours", "https://mode.com/sql-tutorial/"],
+      ["Window functions", "PostgreSQL window function tutorial", "3-4 hours", "https://www.postgresql.org/docs/current/tutorial-window.html"],
+      ["Aggregations", "PostgreSQL aggregate functions", "2-3 hours", "https://www.postgresql.org/docs/current/functions-aggregate.html"]
     ]
   },
   machine_learning: {
@@ -34,8 +36,9 @@ const SKILL_LIBRARY = {
       "Walk through how you would train and evaluate a model for candidate-job fit prediction. Include features, validation strategy, metrics, and failure cases.",
     keywords: ["train", "validation", "cross", "precision", "recall", "features", "baseline", "overfit", "bias", "metric"],
     resources: [
-      ["ML foundations", "Google Machine Learning Crash Course", "12-15 hours"],
-      ["Hands-on modeling", "scikit-learn tutorials: model evaluation", "8-10 hours"]
+      ["ML foundations", "Google Machine Learning Crash Course", "12-15 hours", "https://developers.google.com/machine-learning/crash-course"],
+      ["Model evaluation", "scikit-learn metrics and scoring guide", "6-8 hours", "https://scikit-learn.org/stable/modules/model_evaluation.html"],
+      ["Portfolio practice", "Kaggle Intro to Machine Learning", "5-7 hours", "https://www.kaggle.com/learn/intro-to-machine-learning"]
     ]
   },
   llm: {
@@ -47,8 +50,9 @@ const SKILL_LIBRARY = {
       "Suppose an LLM agent must score skill proficiency from resume text and interview answers. How would you reduce hallucination and make the score explainable?",
     keywords: ["rubric", "grounding", "retrieval", "eval", "confidence", "schema", "citation", "guardrail", "human"],
     resources: [
-      ["LLM app patterns", "OpenAI cookbook: evaluation and structured outputs", "6-8 hours"],
-      ["RAG basics", "Pinecone or Weaviate RAG learning guides", "5-7 hours"]
+      ["Structured outputs", "OpenAI Cookbook structured outputs intro", "3-4 hours", "https://cookbook.openai.com/examples/structured_outputs_intro"],
+      ["LLM evaluation", "OpenAI Cookbook structured output evaluation", "4-6 hours", "https://cookbook.openai.com/examples/evaluation/use-cases/structured-outputs-evaluation"],
+      ["RAG basics", "OpenAI Cookbook examples", "4-6 hours", "https://cookbook.openai.com/"]
     ]
   },
   javascript: {
@@ -60,8 +64,9 @@ const SKILL_LIBRARY = {
       "Explain a web feature you built end to end. How did you manage state, API calls, error handling, and performance?",
     keywords: ["state", "api", "async", "component", "test", "typescript", "performance", "error", "accessibility"],
     resources: [
-      ["Modern JS", "MDN JavaScript guide", "8-10 hours"],
-      ["React practice", "React docs: thinking in React", "4-6 hours"]
+      ["Modern JS", "MDN JavaScript Guide", "8-10 hours", "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide"],
+      ["React practice", "React docs: Thinking in React", "4-6 hours", "https://react.dev/learn/thinking-in-react"],
+      ["Frontend fundamentals", "MDN JavaScript tutorials", "5-7 hours", "https://developer.mozilla.org/en-US/docs/Web/JavaScript"]
     ]
   },
   cloud: {
@@ -73,8 +78,9 @@ const SKILL_LIBRARY = {
       "How would you deploy this assessment agent for a hackathon demo and later make it production-ready? Mention hosting, secrets, logs, and rollback.",
     keywords: ["docker", "env", "secret", "logs", "monitor", "rollback", "ci", "scale", "serverless"],
     resources: [
-      ["Deployment basics", "Render or Railway deployment docs", "3-5 hours"],
-      ["Containers", "Docker getting started guide", "5-7 hours"]
+      ["Static deployment", "Netlify docs", "2-3 hours", "https://docs.netlify.com/"],
+      ["Containers", "Docker Get Started", "5-7 hours", "https://docs.docker.com/get-started/"],
+      ["Release workflow", "GitHub Pages docs", "2-3 hours", "https://docs.github.com/en/pages"]
     ]
   },
   communication: {
@@ -86,8 +92,9 @@ const SKILL_LIBRARY = {
       "Tell me about a time you explained a technical tradeoff to a non-technical stakeholder. What changed because of your explanation?",
     keywords: ["stakeholder", "tradeoff", "impact", "clarity", "decision", "feedback", "document", "align"],
     resources: [
-      ["Technical writing", "Google technical writing course", "4-5 hours"],
-      ["Stakeholder communication", "Atlassian playbook: DACI and decision docs", "3-4 hours"]
+      ["Technical writing", "Google Technical Writing courses", "4-5 hours", "https://developers.google.com/tech-writing/overview"],
+      ["Decision docs", "Atlassian DACI decision-making play", "2-3 hours", "https://www.atlassian.com/team-playbook/plays/daci"],
+      ["Clear error messages", "Google Writing Helpful Error Messages", "1-2 hours", "https://developers.google.com/tech-writing/error-messages"]
     ]
   },
   statistics: {
@@ -99,8 +106,9 @@ const SKILL_LIBRARY = {
       "A learning plan improves completion rate from 42% to 47% in a pilot. How would you decide whether the improvement is meaningful?",
     keywords: ["sample", "significance", "confidence", "p-value", "effect", "control", "bias", "power"],
     resources: [
-      ["Stats refresher", "Khan Academy statistics and probability", "8-10 hours"],
-      ["Experimentation", "Evan Miller A/B testing articles", "4-6 hours"]
+      ["Stats refresher", "Khan Academy statistics and probability", "8-10 hours", "https://www.khanacademy.org/math/statistics-probability"],
+      ["Probability basics", "Khan Academy probability unit", "4-5 hours", "https://www.khanacademy.org/math/statistics-probability/probability-library"],
+      ["Experimentation", "Evan Miller A/B testing guide", "3-4 hours", "https://www.evanmiller.org/how-not-to-run-an-ab-test.html"]
     ]
   },
   product: {
@@ -112,8 +120,9 @@ const SKILL_LIBRARY = {
       "If users abandon the assessment after two questions, how would you diagnose the issue and prioritize improvements?",
     keywords: ["funnel", "user", "metric", "interview", "experiment", "prioritize", "hypothesis", "friction"],
     resources: [
-      ["Product analytics", "Amplitude North Star and funnel guides", "4-6 hours"],
-      ["Prioritization", "Lenny's Newsletter product prioritization essays", "3-5 hours"]
+      ["Product metrics", "Amplitude North Star Metric guide", "3-4 hours", "https://amplitude.com/en-us/blog/product-north-star-metric"],
+      ["North Star resources", "Amplitude North Star hub", "3-4 hours", "https://amplitude.com/north-star-hub"],
+      ["Decision framing", "Atlassian DACI decision-making play", "2-3 hours", "https://www.atlassian.com/team-playbook/plays/daci"]
     ]
   }
 };
@@ -475,7 +484,9 @@ function buildLearningPlan(report) {
     const missing = Math.max(0, 4.2 - item.score);
     const hours = Math.ceil(missing * 7 + (item.level === "Gap" ? 6 : 2));
     const adjacent = item.adjacent.join(", ");
-    const resources = item.resources.map(([title, source, time]) => `<li><strong>${title}:</strong> ${source} (${time})</li>`).join("");
+    const resources = item.resources
+      .map(([title, source, time, url]) => `<li><strong>${title}:</strong> <a href="${url}" target="_blank" rel="noopener noreferrer">${source}</a> (${time})</li>`)
+      .join("");
     return `<div class="plan-item">
       <h4>${item.label} | ${hours}-${hours + 4} hours</h4>
       <p>Focus path: use adjacent strengths in ${adjacent} to close the gap from ${item.score}/5 to interview-ready proficiency.</p>
@@ -666,14 +677,15 @@ function exportReport() {
   const payload = {
     generatedAt: new Date().toISOString(),
     fitScore: els.fitScore.textContent,
-    skills: state.report.map(({ label, category, score, level, resumeEvidence, answerEvidence, answer }) => ({
+    skills: state.report.map(({ label, category, score, level, resumeEvidence, answerEvidence, answer, resources }) => ({
       label,
       category,
       score,
       level,
       resumeEvidence,
       answerEvidence,
-      answer
+      answer,
+      resources: resources.map(([title, source, time, url]) => ({ title, source, time, url }))
     }))
   };
 
