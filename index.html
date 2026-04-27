@@ -13,10 +13,13 @@
           <p class="eyebrow">Catalyst Prototype</p>
           <h1>SkillPath Agent</h1>
         </div>
-        <div class="status-strip" aria-label="Assessment progress">
-          <span id="skillCount">0 skills</span>
-          <span id="gapCount">0 gaps</span>
-          <span id="fitScore">0% fit</span>
+        <div class="top-actions">
+          <button id="themeToggleBtn" class="ghost-action" type="button">Dark</button>
+          <div class="status-strip" aria-label="Assessment progress">
+            <span id="skillCount">0 skills</span>
+            <span id="gapCount">0 gaps</span>
+            <span id="fitScore">0% fit</span>
+          </div>
         </div>
       </header>
 
@@ -27,16 +30,26 @@
               <p class="eyebrow">Inputs</p>
               <h2>Role + Candidate</h2>
             </div>
-            <button id="loadSampleBtn" class="icon-button" type="button" title="Load sample">
-              <span aria-hidden="true">↧</span>
-            </button>
+            <button id="loadSampleBtn" class="ghost-action" type="button">Sample</button>
           </div>
 
           <label for="jobDescription">Job Description</label>
           <textarea id="jobDescription" spellcheck="true" placeholder="Paste the JD here..."></textarea>
 
-          <label for="resume">Candidate Resume</label>
-          <textarea id="resume" spellcheck="true" placeholder="Paste the resume here..."></textarea>
+          <label for="resumeFile">Candidate Resume</label>
+          <div id="resumeDrop" class="file-drop">
+            <input
+              id="resumeFile"
+              type="file"
+              accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            />
+            <div>
+              <strong id="resumeFileName">Upload PDF, DOC, or DOCX</strong>
+              <p id="resumeFileStatus">The extracted resume text can be reviewed before analysis.</p>
+            </div>
+            <button id="clearResumeBtn" class="icon-button" type="button" title="Clear resume">X</button>
+          </div>
+          <textarea id="resumeText" class="resume-preview" spellcheck="true" placeholder="Resume text preview..."></textarea>
 
           <button id="analyzeBtn" class="primary-action" type="button">Analyze Required Skills</button>
         </aside>
@@ -52,7 +65,7 @@
 
           <div id="chatLog" class="chat-log" aria-live="polite">
             <div class="message agent">
-              Paste a JD and resume, then start the analysis. I will identify role-critical skills and ask one focused scenario question per skill.
+              Paste a JD and upload a resume file, then start the analysis. I will identify role-critical skills and ask one focused scenario question per skill.
             </div>
           </div>
 
@@ -68,9 +81,7 @@
               <p class="eyebrow">Output</p>
               <h2>Scores + Plan</h2>
             </div>
-            <button id="exportBtn" class="icon-button" type="button" title="Export report">
-              <span aria-hidden="true">⇩</span>
-            </button>
+            <button id="exportBtn" class="ghost-action" type="button">Export</button>
           </div>
 
           <canvas id="skillMap" width="640" height="280" aria-label="Skill gap map"></canvas>

@@ -8,7 +8,9 @@ AI Product Engineer Intern
 We are looking for a builder who can prototype an AI-powered assessment agent. Required skills: Python, JavaScript/React, SQL, Machine Learning, LLM applications, and clear communication. The candidate should be able to parse resumes, design scoring rubrics, build a small web app, deploy it, and explain model limitations to stakeholders. Bonus: cloud deployment with Docker or serverless hosting.
 ```
 
-## Sample Resume
+## Sample Resume File Content
+
+Use this text in a PDF, DOC, or DOCX resume for the upload flow, or click the sample button in the prototype.
 
 ```text
 Shaunak Sharma

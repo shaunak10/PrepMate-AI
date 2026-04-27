@@ -153,10 +153,16 @@ let state = {
 
 const els = {
   jobDescription: document.getElementById("jobDescription"),
-  resume: document.getElementById("resume"),
+  resumeFile: document.getElementById("resumeFile"),
+  resumeText: document.getElementById("resumeText"),
+  resumeDrop: document.getElementById("resumeDrop"),
+  resumeFileName: document.getElementById("resumeFileName"),
+  resumeFileStatus: document.getElementById("resumeFileStatus"),
+  clearResumeBtn: document.getElementById("clearResumeBtn"),
   analyzeBtn: document.getElementById("analyzeBtn"),
   loadSampleBtn: document.getElementById("loadSampleBtn"),
   simulateBtn: document.getElementById("simulateBtn"),
+  themeToggleBtn: document.getElementById("themeToggleBtn"),
   chatLog: document.getElementById("chatLog"),
   answerForm: document.getElementById("answerForm"),
   candidateAnswer: document.getElementById("candidateAnswer"),
@@ -170,8 +176,154 @@ const els = {
   fitScore: document.getElementById("fitScore")
 };
 
+const CDN = {
+  mammoth: "https://unpkg.com/mammoth@1.7.2/mammoth.browser.min.js",
+  pdfjs: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"
+};
+
+function applyTheme(theme) {
+  document.body.dataset.theme = theme;
+  els.themeToggleBtn.textContent = theme === "dark" ? "Light" : "Dark";
+  localStorage.setItem("skillpath-theme", theme);
+  drawSkillMap(state.report || []);
+}
+
+function initTheme() {
+  const saved = localStorage.getItem("skillpath-theme");
+  const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  applyTheme(saved || (prefersDark ? "dark" : "light"));
+}
+
+function toggleTheme() {
+  applyTheme(document.body.dataset.theme === "dark" ? "light" : "dark");
+}
+
 function normalize(text) {
   return text.toLowerCase().replace(/[^a-z0-9+#./\s-]/g, " ");
+}
+
+function loadScriptOnce(src, globalName) {
+  if (window[globalName]) return Promise.resolve(window[globalName]);
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector(`script[data-loader="${globalName}"]`);
+    if (existing) {
+      existing.addEventListener("load", () => resolve(window[globalName]));
+      existing.addEventListener("error", reject);
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.src = src;
+    script.dataset.loader = globalName;
+    script.onload = () => resolve(window[globalName]);
+    script.onerror = () => reject(new Error(`Could not load ${globalName}`));
+    document.head.appendChild(script);
+  });
+}
+
+function cleanExtractedText(text) {
+  return text
+    .replace(/\r/g, "\n")
+    .replace(/\s+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/[^\S\n]{2,}/g, " ")
+    .trim();
+}
+
+function decodePdfLiteralText(raw) {
+  const literals = [];
+  const literalPattern = /\(([^()]{2,})\)\s*Tj|\[([^\]]+)\]\s*TJ/g;
+  let match = literalPattern.exec(raw);
+  while (match) {
+    const value = match[1] || match[2] || "";
+    const cleaned = value
+      .replace(/\\([()\\])/g, "$1")
+      .replace(/\\n/g, " ")
+      .replace(/\\r/g, " ")
+      .replace(/<([0-9A-Fa-f]{2,})>/g, " ");
+    literals.push(cleaned);
+    match = literalPattern.exec(raw);
+  }
+  return cleanExtractedText(literals.join(" "));
+}
+
+async function extractPdf(file) {
+  const buffer = await file.arrayBuffer();
+  try {
+    const pdfjs = await loadScriptOnce(CDN.pdfjs, "pdfjsLib");
+    pdfjs.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    const pdf = await pdfjs.getDocument({ data: buffer }).promise;
+    const pages = [];
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      pages.push(content.items.map((item) => item.str).join(" "));
+    }
+    return cleanExtractedText(pages.join("\n\n"));
+  } catch (error) {
+    const raw = new TextDecoder("latin1").decode(buffer);
+    return decodePdfLiteralText(raw);
+  }
+}
+
+async function extractDocx(file) {
+  const buffer = await file.arrayBuffer();
+  try {
+    const mammoth = await loadScriptOnce(CDN.mammoth, "mammoth");
+    const result = await mammoth.extractRawText({ arrayBuffer: buffer });
+    return cleanExtractedText(result.value);
+  } catch (error) {
+    const raw = new TextDecoder("utf-8", { fatal: false }).decode(buffer);
+    const xmlText = raw
+      .replace(/<w:tab\/>/g, " ")
+      .replace(/<\/w:p>/g, "\n")
+      .replace(/<[^>]+>/g, " ");
+    return cleanExtractedText(xmlText);
+  }
+}
+
+async function extractDoc(file) {
+  const buffer = await file.arrayBuffer();
+  const latin = new TextDecoder("latin1").decode(buffer);
+  const utf16 = new TextDecoder("utf-16le").decode(buffer);
+  const best = utf16.replace(/[^\x20-\x7E\n\r\t]/g, " ").length > latin.replace(/[^\x20-\x7E\n\r\t]/g, " ").length ? utf16 : latin;
+  const words = best.match(/[A-Za-z0-9@+#./,&() -]{3,}/g) || [];
+  return cleanExtractedText(words.join(" "));
+}
+
+async function extractResumeFile(file) {
+  const extension = file.name.split(".").pop().toLowerCase();
+  if (file.type === "application/pdf" || extension === "pdf") return extractPdf(file);
+  if (extension === "docx") return extractDocx(file);
+  if (extension === "doc") return extractDoc(file);
+  return cleanExtractedText(await file.text());
+}
+
+async function handleResumeFile(file) {
+  if (!file) return;
+  els.resumeFileName.textContent = file.name;
+  els.resumeFileStatus.textContent = "Extracting resume text...";
+  els.analyzeBtn.disabled = true;
+
+  try {
+    const text = await extractResumeFile(file);
+    els.resumeText.value = text;
+    els.resumeFileStatus.textContent = text
+      ? `${text.split(/\s+/).length} words extracted. Review or edit before analysis.`
+      : "No text was found. Try DOCX/PDF text export or paste into the preview.";
+  } catch (error) {
+    els.resumeFileStatus.textContent = "Extraction failed. Paste the resume text into the preview box.";
+    addMessage("I could not extract text from that file. You can paste or correct the resume text in the preview area and continue.");
+  } finally {
+    els.analyzeBtn.disabled = false;
+  }
+}
+
+function clearResume() {
+  els.resumeFile.value = "";
+  els.resumeText.value = "";
+  els.resumeFileName.textContent = "Upload PDF, DOC, or DOCX";
+  els.resumeFileStatus.textContent = "The extracted resume text can be reviewed before analysis.";
 }
 
 function detectSkills(text) {
@@ -265,7 +417,7 @@ function renderScoreCards(report = []) {
   report.forEach((item) => {
     const card = template.content.cloneNode(true);
     card.querySelector("h3").textContent = item.label;
-    card.querySelector(".skill-meta").textContent = `${item.category} • ${item.level} • ${item.score}/5`;
+    card.querySelector(".skill-meta").textContent = `${item.category} | ${item.level} | ${item.score}/5`;
     const meter = card.querySelector(".meter span");
     meter.style.width = `${(item.score / 5) * 100}%`;
     if (item.score < 3) meter.classList.add("low");
@@ -287,7 +439,7 @@ function buildLearningPlan(report) {
     const adjacent = item.adjacent.join(", ");
     const resources = item.resources.map(([title, source, time]) => `<li><strong>${title}:</strong> ${source} (${time})</li>`).join("");
     return `<div class="plan-item">
-      <h4>${item.label} • ${hours}-${hours + 4} hours</h4>
+      <h4>${item.label} | ${hours}-${hours + 4} hours</h4>
       <p>Focus path: use adjacent strengths in ${adjacent} to close the gap from ${item.score}/5 to interview-ready proficiency.</p>
       <ul>${resources}<li><strong>Proof task:</strong> add a small portfolio artifact that demonstrates ${item.label} in the context of this role.</li></ul>
     </div>`;
@@ -301,14 +453,22 @@ function drawSkillMap(report = []) {
   const ctx = canvas.getContext("2d");
   const ratio = window.devicePixelRatio || 1;
   const rect = canvas.getBoundingClientRect();
+  const styles = getComputedStyle(document.body);
+  const field = styles.getPropertyValue("--field").trim();
+  const line = styles.getPropertyValue("--line").trim();
+  const muted = styles.getPropertyValue("--muted").trim();
+  const ink = styles.getPropertyValue("--ink").trim();
+  const green = styles.getPropertyValue("--green").trim();
+  const amber = styles.getPropertyValue("--amber").trim();
+  const red = styles.getPropertyValue("--red").trim();
   canvas.width = Math.max(320, Math.floor(rect.width * ratio));
   canvas.height = Math.floor(180 * ratio);
   ctx.scale(ratio, ratio);
   ctx.clearRect(0, 0, rect.width, 180);
 
-  ctx.fillStyle = "#f9fbfd";
+  ctx.fillStyle = field;
   ctx.fillRect(0, 0, rect.width, 180);
-  ctx.strokeStyle = "#d8dee9";
+  ctx.strokeStyle = line;
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(24, 142);
@@ -316,7 +476,7 @@ function drawSkillMap(report = []) {
   ctx.stroke();
 
   if (!report.length) {
-    ctx.fillStyle = "#646b78";
+    ctx.fillStyle = muted;
     ctx.font = "13px system-ui";
     ctx.fillText("Skill map appears after analysis", 24, 92);
     return;
@@ -326,13 +486,13 @@ function drawSkillMap(report = []) {
   report.forEach((item, index) => {
     const x = 30 + gap * index;
     const y = 142 - item.score * 24;
-    const color = item.score >= 4.1 ? "#25805b" : item.score >= 3 ? "#aa6a00" : "#b53737";
+    const color = item.score >= 4.1 ? green : item.score >= 3 ? amber : red;
 
     if (index > 0) {
       const prev = report[index - 1];
       const px = 30 + gap * (index - 1);
       const py = 142 - prev.score * 24;
-      ctx.strokeStyle = "#b9c3d4";
+      ctx.strokeStyle = line;
       ctx.beginPath();
       ctx.moveTo(px, py);
       ctx.lineTo(x, y);
@@ -343,7 +503,7 @@ function drawSkillMap(report = []) {
     ctx.beginPath();
     ctx.arc(x, y, 8, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "#1a1d24";
+    ctx.fillStyle = ink;
     ctx.font = "12px system-ui";
     ctx.textAlign = "center";
     ctx.fillText(item.label.split(" ")[0], x, 164);
@@ -361,7 +521,7 @@ function updateSummary(report = []) {
 }
 
 function finishAssessment() {
-  const resume = els.resume.value;
+  const resume = els.resumeText.value;
   const report = state.skills.map((skill, index) => {
     const resumeResult = resumeSignal(skill, resume);
     const answerResult = answerSignal(skill, state.responses[index] || "");
@@ -388,9 +548,9 @@ function finishAssessment() {
 
 function startAnalysis() {
   const jd = els.jobDescription.value.trim();
-  const resume = els.resume.value.trim();
+  const resume = els.resumeText.value.trim();
   if (!jd || !resume) {
-    addMessage("Please paste both a job description and a resume first.");
+    addMessage("Please add a job description and upload a resume file first. If extraction is imperfect, review the resume preview before analysis.");
     return;
   }
 
@@ -437,7 +597,10 @@ function submitAnswer(event) {
 
 function loadSample() {
   els.jobDescription.value = SAMPLE_JD;
-  els.resume.value = SAMPLE_RESUME;
+  els.resumeText.value = SAMPLE_RESUME;
+  els.resumeFile.value = "";
+  els.resumeFileName.textContent = "sample-resume.docx";
+  els.resumeFileStatus.textContent = `${SAMPLE_RESUME.split(/\s+/).length} words loaded from the sample resume.`;
   startAnalysis();
 }
 
@@ -490,6 +653,29 @@ els.loadSampleBtn.addEventListener("click", loadSample);
 els.simulateBtn.addEventListener("click", simulateAnswers);
 els.answerForm.addEventListener("submit", submitAnswer);
 els.exportBtn.addEventListener("click", exportReport);
+els.themeToggleBtn.addEventListener("click", toggleTheme);
+els.resumeFile.addEventListener("change", (event) => handleResumeFile(event.target.files[0]));
+els.clearResumeBtn.addEventListener("click", (event) => {
+  event.preventDefault();
+  clearResume();
+});
+["dragenter", "dragover"].forEach((eventName) => {
+  els.resumeDrop.addEventListener(eventName, (event) => {
+    event.preventDefault();
+    els.resumeDrop.classList.add("drag-over");
+  });
+});
+["dragleave", "drop"].forEach((eventName) => {
+  els.resumeDrop.addEventListener(eventName, (event) => {
+    event.preventDefault();
+    els.resumeDrop.classList.remove("drag-over");
+  });
+});
+els.resumeDrop.addEventListener("drop", (event) => {
+  const file = event.dataTransfer.files[0];
+  if (file) handleResumeFile(file);
+});
 window.addEventListener("resize", () => drawSkillMap(state.report || []));
 
+initTheme();
 drawSkillMap([]);
