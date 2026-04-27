@@ -29,10 +29,11 @@ Use any static host:
 
 1. Click the sample input button, or paste a job description and upload a resume as PDF, DOC, or DOCX.
 2. Review the extracted resume text in the preview box. The preview stays editable so imperfect file extraction can be corrected before scoring.
-3. Review the detected skills from the job description and resume.
-4. Answer each scenario-based skill question, or click **Demo Answers**.
-5. Review skill scores, gap labels, adjacent-skill learning plan, resources, and time estimates.
-6. Export the JSON report.
+3. Analyze required skills. The agent summarizes detected role skills and asks whether the candidate wants to start the interview.
+4. Start the interview, decline for later, or click **Demo Answers** for the walkthrough.
+5. Complete the scenario-based questions.
+6. Review skill scores, gap labels, adjacent-skill learning plan, resources, and time estimates.
+7. Export the JSON report.
 
 The app also includes a dark/light theme toggle. The selected theme is stored in the browser for the next visit.
 

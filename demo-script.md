@@ -6,11 +6,11 @@
 
 ## 0:30-1:15 - Inputs
 
-Paste the sample AI Product Engineer JD and upload a PDF/DOC/DOCX resume, or click the sample input button. Show that the extracted resume text appears in a reviewable preview before analysis. Point out that the resume contains strong Python, React, SQL, and communication evidence, but weaker machine learning and LLM evaluation depth.
+Paste the sample AI Product Engineer JD and upload a PDF/DOC/DOCX resume, or click the sample input button. Show that the extracted resume text appears in a reviewable preview before analysis. Point out that the input area is first, followed by the interview area and then the final scoring section.
 
 ## 1:15-2:30 - Conversational Assessment
 
-Click **Demo Answers** or answer manually. Show that the agent asks scenario questions instead of generic self-ratings. Mention that the current prototype uses a transparent scoring rubric so judges can inspect exactly how the score is calculated.
+After analysis, show that the agent asks whether the candidate wants to start the interview before asking any questions. Click **Start Interview**, then answer manually or use **Demo Answers**. Show that the agent asks scenario questions instead of generic self-ratings.
 
 ## 2:30-3:30 - Results
 

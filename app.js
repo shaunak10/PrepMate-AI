@@ -148,7 +148,9 @@ let state = {
   skills: [],
   currentSkillIndex: 0,
   responses: [],
-  report: null
+  report: null,
+  interviewStarted: false,
+  awaitingInterviewConsent: false
 };
 
 const els = {
@@ -161,6 +163,8 @@ const els = {
   clearResumeBtn: document.getElementById("clearResumeBtn"),
   analyzeBtn: document.getElementById("analyzeBtn"),
   loadSampleBtn: document.getElementById("loadSampleBtn"),
+  startInterviewBtn: document.getElementById("startInterviewBtn"),
+  declineInterviewBtn: document.getElementById("declineInterviewBtn"),
   simulateBtn: document.getElementById("simulateBtn"),
   themeToggleBtn: document.getElementById("themeToggleBtn"),
   chatLog: document.getElementById("chatLog"),
@@ -389,6 +393,16 @@ function levelFor(score) {
   return "Gap";
 }
 
+function setInterviewControls(mode) {
+  const awaiting = mode === "awaiting";
+  const active = mode === "active";
+  const canStart = awaiting || mode === "paused";
+  els.startInterviewBtn.disabled = !canStart;
+  els.declineInterviewBtn.disabled = !awaiting;
+  els.candidateAnswer.disabled = !active;
+  els.submitAnswerBtn.disabled = !active;
+}
+
 function addMessage(text, type = "agent") {
   const node = document.createElement("div");
   node.className = `message ${type}`;
@@ -408,6 +422,30 @@ function askCurrentQuestion() {
   els.submitAnswerBtn.disabled = false;
   els.candidateAnswer.value = "";
   els.candidateAnswer.focus();
+}
+
+function startInterview() {
+  if (!state.skills.length) {
+    addMessage("Analyze a job description and resume first, then I can start the interview.");
+    return;
+  }
+  if (!state.awaitingInterviewConsent && state.interviewStarted) return;
+
+  state.interviewStarted = true;
+  state.awaitingInterviewConsent = false;
+  addMessage("Yes, start the interview.", "candidate");
+  addMessage("Great. I will ask one applied question per required skill and use your answers for the final score.");
+  setInterviewControls("active");
+  askCurrentQuestion();
+}
+
+function declineInterview() {
+  if (!state.awaitingInterviewConsent) return;
+  state.awaitingInterviewConsent = false;
+  state.interviewStarted = false;
+  addMessage("Not now.", "candidate");
+  addMessage("No problem. Your detected skills are ready. Start the interview whenever you want to generate final scores and a learning plan.");
+  setInterviewControls("paused");
 }
 
 function renderScoreCards(report = []) {
@@ -542,8 +580,9 @@ function finishAssessment() {
   drawSkillMap(report);
   updateSummary(report);
   addMessage("Assessment complete. I generated the proficiency scores, gap analysis, and a personalized adjacent-skill learning plan.");
-  els.candidateAnswer.disabled = true;
-  els.submitAnswerBtn.disabled = true;
+  state.interviewStarted = false;
+  state.awaitingInterviewConsent = false;
+  setInterviewControls("idle");
 }
 
 function startAnalysis() {
@@ -556,33 +595,28 @@ function startAnalysis() {
 
   const required = inferRequiredSkills(jd);
   const resumeSkills = detectSkills(resume);
-  const resumeSkillIds = new Set(resumeSkills.map((skill) => skill.id));
   state = {
     skills: required,
     currentSkillIndex: 0,
     responses: [],
-    report: null
+    report: null,
+    interviewStarted: false,
+    awaitingInterviewConsent: true
   };
 
   els.chatLog.innerHTML = "";
   addMessage(
     `I found ${required.length} required skills: ${required.map((skill) => skill.label).join(", ")}. Resume already signals: ${
       resumeSkills.length ? resumeSkills.map((skill) => skill.label).join(", ") : "none of the required skills"
-    }. I will now probe applied proficiency.`
+    }. Do you want to start the interview now?`
   );
-  renderScoreCards(
-    required.map((skill) => ({
-      ...skill,
-      score: resumeSkillIds.has(skill.id) ? resumeSignal(skill, resume).score : 0.8,
-      level: "Pending",
-      resumeEvidence: resumeSignal(skill, resume).evidence,
-      answerEvidence: "Awaiting answer"
-    }))
-  );
+  addMessage("If you start, I will ask one scenario question per skill. If not, I will keep the detected skill set ready and wait.");
+  els.scoreCards.innerHTML = "";
   els.learningPlan.innerHTML = "";
   drawSkillMap([]);
   updateSummary([]);
-  askCurrentQuestion();
+  setInterviewControls("awaiting");
+  document.querySelector(".agent-pane").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function submitAnswer(event) {
@@ -607,6 +641,10 @@ function loadSample() {
 function simulateAnswers() {
   if (!state.skills.length) {
     loadSample();
+  }
+
+  if (!state.interviewStarted) {
+    startInterview();
   }
 
   while (state.currentSkillIndex < state.skills.length) {
@@ -650,6 +688,8 @@ function exportReport() {
 
 els.analyzeBtn.addEventListener("click", startAnalysis);
 els.loadSampleBtn.addEventListener("click", loadSample);
+els.startInterviewBtn.addEventListener("click", startInterview);
+els.declineInterviewBtn.addEventListener("click", declineInterview);
 els.simulateBtn.addEventListener("click", simulateAnswers);
 els.answerForm.addEventListener("submit", submitAnswer);
 els.exportBtn.addEventListener("click", exportReport);
@@ -678,4 +718,5 @@ els.resumeDrop.addEventListener("drop", (event) => {
 window.addEventListener("resize", () => drawSkillMap(state.report || []));
 
 initTheme();
+setInterviewControls("idle");
 drawSkillMap([]);

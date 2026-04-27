@@ -12,6 +12,7 @@
         <div>
           <p class="eyebrow">Catalyst Prototype</p>
           <h1>SkillPath Agent</h1>
+          <p class="subtitle">Upload the role and resume, run a focused skill interview, then generate a practical learning path.</p>
         </div>
         <div class="top-actions">
           <button id="themeToggleBtn" class="ghost-action" type="button">Dark</button>
@@ -24,48 +25,58 @@
       </header>
 
       <section class="workspace">
-        <aside class="input-pane" aria-label="Job description and resume inputs">
+        <section class="input-pane flow-section" aria-label="Job description and resume inputs">
           <div class="pane-heading">
             <div>
-              <p class="eyebrow">Inputs</p>
-              <h2>Role + Candidate</h2>
+              <p class="eyebrow">Step 1</p>
+              <h2>Role + Candidate Inputs</h2>
             </div>
             <button id="loadSampleBtn" class="ghost-action" type="button">Sample</button>
           </div>
 
-          <label for="jobDescription">Job Description</label>
-          <textarea id="jobDescription" spellcheck="true" placeholder="Paste the JD here..."></textarea>
-
-          <label for="resumeFile">Candidate Resume</label>
-          <div id="resumeDrop" class="file-drop">
-            <input
-              id="resumeFile"
-              type="file"
-              accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            />
-            <div>
-              <strong id="resumeFileName">Upload PDF, DOC, or DOCX</strong>
-              <p id="resumeFileStatus">The extracted resume text can be reviewed before analysis.</p>
+          <div class="input-grid">
+            <div class="field-group">
+              <label for="jobDescription">Job Description</label>
+              <textarea id="jobDescription" spellcheck="true" placeholder="Paste the JD here..."></textarea>
             </div>
-            <button id="clearResumeBtn" class="icon-button" type="button" title="Clear resume">X</button>
+
+            <div class="field-group">
+              <label for="resumeFile">Candidate Resume</label>
+              <div id="resumeDrop" class="file-drop">
+                <input
+                  id="resumeFile"
+                  type="file"
+                  accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                />
+                <div>
+                  <strong id="resumeFileName">Upload PDF, DOC, or DOCX</strong>
+                  <p id="resumeFileStatus">The extracted resume text can be reviewed before analysis.</p>
+                </div>
+                <button id="clearResumeBtn" class="icon-button" type="button" title="Clear resume">X</button>
+              </div>
+              <textarea id="resumeText" class="resume-preview" spellcheck="true" placeholder="Resume text preview..."></textarea>
+            </div>
           </div>
-          <textarea id="resumeText" class="resume-preview" spellcheck="true" placeholder="Resume text preview..."></textarea>
 
           <button id="analyzeBtn" class="primary-action" type="button">Analyze Required Skills</button>
-        </aside>
+        </section>
 
-        <section class="agent-pane" aria-label="Conversational assessment">
+        <section class="agent-pane flow-section" aria-label="Conversational assessment">
           <div class="pane-heading">
             <div>
-              <p class="eyebrow">Agent</p>
+              <p class="eyebrow">Step 2</p>
               <h2>Conversational Skill Check</h2>
             </div>
-            <button id="simulateBtn" class="ghost-action" type="button">Demo Answers</button>
+            <div class="agent-actions">
+              <button id="startInterviewBtn" class="primary-action compact-action" type="button" disabled>Start Interview</button>
+              <button id="declineInterviewBtn" class="ghost-action" type="button" disabled>Not Now</button>
+              <button id="simulateBtn" class="ghost-action" type="button">Demo Answers</button>
+            </div>
           </div>
 
           <div id="chatLog" class="chat-log" aria-live="polite">
             <div class="message agent">
-              Paste a JD and upload a resume file, then start the analysis. I will identify role-critical skills and ask one focused scenario question per skill.
+              Add a JD and resume at the top. After analysis, I will ask whether you want to start the interview before asking any skill questions.
             </div>
           </div>
 
@@ -75,11 +86,11 @@
           </form>
         </section>
 
-        <section class="results-pane" aria-label="Results and learning plan">
+        <section class="results-pane flow-section" aria-label="Results and learning plan">
           <div class="pane-heading">
             <div>
-              <p class="eyebrow">Output</p>
-              <h2>Scores + Plan</h2>
+              <p class="eyebrow">Step 3</p>
+              <h2>Scores + Personalized Plan</h2>
             </div>
             <button id="exportBtn" class="ghost-action" type="button">Export</button>
           </div>

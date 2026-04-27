@@ -1,39 +1,39 @@
 :root {
   color-scheme: light;
-  --ink: #1a1d24;
-  --muted: #646b78;
-  --line: #d8dee9;
+  --ink: #172033;
+  --muted: #667085;
+  --line: #d9e1ec;
   --panel: #ffffff;
-  --panel-alt: #f5f7fb;
-  --page: #eef2f7;
-  --field: #fbfcfe;
+  --panel-alt: #f6f8fb;
+  --page: #eef3f8;
+  --field: #fbfdff;
   --agent-bubble: #ffffff;
-  --candidate-bubble: #dde8ff;
-  --blue: #2358d7;
+  --candidate-bubble: #e7f0ff;
+  --blue: #2758d8;
   --teal: #087f83;
   --green: #25805b;
-  --amber: #aa6a00;
+  --amber: #a66405;
   --red: #b53737;
-  --shadow: 0 16px 42px rgba(31, 38, 52, 0.12);
+  --shadow: 0 18px 54px rgba(25, 36, 58, 0.1);
 }
 
 body[data-theme="dark"] {
   color-scheme: dark;
   --ink: #eef3ff;
-  --muted: #a8b3c7;
-  --line: #314059;
+  --muted: #a9b5ca;
+  --line: #2d3a50;
   --panel: #111827;
   --panel-alt: #182235;
   --page: #070b12;
   --field: #0c1320;
   --agent-bubble: #101827;
   --candidate-bubble: #17374a;
-  --blue: #6f95ff;
-  --teal: #49c7bd;
+  --blue: #7f9fff;
+  --teal: #55cec5;
   --green: #4fc188;
   --amber: #e2a650;
   --red: #ff7b7b;
-  --shadow: 0 16px 42px rgba(0, 0, 0, 0.34);
+  --shadow: 0 18px 54px rgba(0, 0, 0, 0.36);
 }
 
 * {
@@ -43,7 +43,9 @@ body[data-theme="dark"] {
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--page);
+  background:
+    radial-gradient(circle at top left, rgba(8, 127, 131, 0.11), transparent 34rem),
+    linear-gradient(180deg, var(--page), color-mix(in srgb, var(--page) 86%, var(--panel)));
   color: var(--ink);
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
@@ -54,18 +56,36 @@ textarea {
   font: inherit;
 }
 
+button {
+  transition: transform 150ms ease, box-shadow 150ms ease, background 150ms ease;
+}
+
+button:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .app-shell {
   min-height: 100vh;
-  padding: 22px;
+  padding: 28px;
+}
+
+.topbar,
+.workspace {
+  margin: 0 auto;
+  max-width: 1180px;
 }
 
 .topbar {
   align-items: center;
   display: flex;
   justify-content: space-between;
-  gap: 18px;
-  margin: 0 auto 18px;
-  max-width: 1480px;
+  gap: 24px;
+  margin-bottom: 20px;
 }
 
 .topbar h1,
@@ -75,8 +95,16 @@ textarea {
 }
 
 .topbar h1 {
-  font-size: 28px;
-  line-height: 1.1;
+  font-size: 34px;
+  line-height: 1.05;
+}
+
+.subtitle {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.45;
+  margin: 8px 0 0;
+  max-width: 620px;
 }
 
 .top-actions {
@@ -88,75 +116,70 @@ textarea {
 .eyebrow {
   color: var(--teal);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 850;
   letter-spacing: 0.08em;
-  margin: 0 0 4px;
+  margin: 0 0 5px;
   text-transform: uppercase;
 }
 
 .status-strip {
   align-items: center;
-  background: var(--panel);
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
   border: 1px solid var(--line);
   border-radius: 8px;
   box-shadow: var(--shadow);
   display: flex;
-  gap: 10px;
-  padding: 10px;
+  gap: 8px;
+  padding: 8px;
 }
 
 .status-strip span {
   background: var(--panel-alt);
-  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  border-radius: 7px;
   color: var(--muted);
   font-size: 13px;
   font-weight: 800;
-  min-width: 78px;
+  min-width: 82px;
   padding: 8px 10px;
   text-align: center;
 }
 
 .workspace {
   display: grid;
-  gap: 16px;
-  grid-template-columns: minmax(280px, 0.85fr) minmax(340px, 1.15fr) minmax(340px, 1.1fr);
-  margin: 0 auto;
-  max-width: 1480px;
+  gap: 18px;
 }
 
-.input-pane,
-.agent-pane,
-.results-pane {
-  background: var(--panel);
+.flow-section {
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
   border: 1px solid var(--line);
   border-radius: 8px;
   box-shadow: var(--shadow);
   min-width: 0;
-  padding: 16px;
-}
-
-.input-pane,
-.agent-pane {
-  display: flex;
-  flex-direction: column;
-  min-height: calc(100vh - 110px);
-}
-
-.results-pane {
-  min-height: calc(100vh - 110px);
-  overflow: auto;
+  padding: 20px;
 }
 
 .pane-heading {
-  align-items: center;
+  align-items: flex-start;
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
+  gap: 16px;
+  margin-bottom: 16px;
 }
 
 .pane-heading h2 {
-  font-size: 19px;
+  font-size: 21px;
+  line-height: 1.2;
+}
+
+.input-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.field-group {
+  min-width: 0;
 }
 
 label {
@@ -164,7 +187,7 @@ label {
   display: block;
   font-size: 13px;
   font-weight: 800;
-  margin: 10px 0 6px;
+  margin: 0 0 7px;
 }
 
 textarea {
@@ -172,17 +195,17 @@ textarea {
   border: 1px solid var(--line);
   border-radius: 8px;
   color: var(--ink);
-  line-height: 1.45;
-  min-height: 150px;
+  line-height: 1.48;
+  min-height: 214px;
   outline: none;
-  padding: 12px;
+  padding: 13px 14px;
   resize: vertical;
   width: 100%;
 }
 
 textarea:focus {
   border-color: var(--blue);
-  box-shadow: 0 0 0 3px rgba(35, 88, 215, 0.13);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 18%, transparent);
 }
 
 .primary-action,
@@ -201,13 +224,21 @@ textarea:focus {
 
 .primary-action {
   background: var(--blue);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--blue) 22%, transparent);
   color: white;
-  margin-top: 14px;
+  margin-top: 16px;
+  padding: 0 18px;
   width: 100%;
+}
+
+.compact-action {
+  margin-top: 0;
+  width: auto;
 }
 
 .ghost-action {
   background: var(--panel-alt);
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
   color: var(--teal);
   padding: 0 14px;
 }
@@ -215,27 +246,28 @@ textarea:focus {
 .icon-button {
   aspect-ratio: 1;
   background: var(--panel-alt);
+  border: 1px solid var(--line);
   color: var(--ink);
-  font-size: 14px;
+  font-size: 13px;
   width: 40px;
 }
 
 .file-drop {
   align-items: center;
   background: var(--field);
-  border: 1px dashed var(--line);
+  border: 1px dashed color-mix(in srgb, var(--line) 80%, var(--teal));
   border-radius: 8px;
   display: grid;
   gap: 10px;
   grid-template-columns: 1fr auto;
-  min-height: 92px;
-  padding: 12px;
+  min-height: 88px;
+  padding: 14px;
   position: relative;
 }
 
 .file-drop.drag-over {
   border-color: var(--teal);
-  box-shadow: 0 0 0 3px rgba(8, 127, 131, 0.14);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal) 17%, transparent);
 }
 
 .file-drop input[type="file"] {
@@ -265,27 +297,36 @@ textarea:focus {
 }
 
 .resume-preview {
-  min-height: 128px;
+  margin-top: 10px;
+  min-height: 116px;
+}
+
+.agent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
 }
 
 .chat-log {
-  background: var(--panel-alt);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--panel-alt) 94%, transparent), var(--panel-alt));
   border: 1px solid var(--line);
   border-radius: 8px;
   display: flex;
-  flex: 1;
   flex-direction: column;
   gap: 10px;
-  min-height: 320px;
+  max-height: 430px;
+  min-height: 270px;
   overflow: auto;
-  padding: 12px;
+  padding: 14px;
 }
 
 .message {
   border-radius: 8px;
-  line-height: 1.45;
-  max-width: 92%;
-  padding: 11px 12px;
+  line-height: 1.48;
+  max-width: 78%;
+  padding: 12px 13px;
 }
 
 .message.agent {
@@ -302,12 +343,12 @@ textarea:focus {
 .answer-form {
   display: grid;
   gap: 10px;
-  grid-template-columns: 1fr 96px;
+  grid-template-columns: 1fr 112px;
   margin-top: 12px;
 }
 
 .answer-form textarea {
-  min-height: 74px;
+  min-height: 78px;
   resize: none;
 }
 
@@ -316,10 +357,8 @@ textarea:focus {
   color: white;
 }
 
-.answer-form button:disabled,
-.answer-form textarea:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
+.results-pane {
+  overflow: hidden;
 }
 
 #skillMap {
@@ -327,39 +366,41 @@ textarea:focus {
   border: 1px solid var(--line);
   border-radius: 8px;
   display: block;
-  height: 180px;
-  margin-bottom: 14px;
+  height: 196px;
+  margin-bottom: 16px;
   width: 100%;
 }
 
 .score-grid {
   display: grid;
-  gap: 10px;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 }
 
 .score-card {
+  background: var(--field);
   border: 1px solid var(--line);
   border-radius: 8px;
   display: grid;
-  gap: 8px;
-  padding: 12px;
+  gap: 10px;
+  padding: 14px;
 }
 
 .score-card h3 {
   font-size: 15px;
-  margin: 0 0 3px;
+  margin: 0 0 4px;
 }
 
 .skill-meta,
 .score-note {
   color: var(--muted);
   font-size: 13px;
-  line-height: 1.35;
+  line-height: 1.4;
   margin: 0;
 }
 
 .meter {
-  background: #ebeff5;
+  background: color-mix(in srgb, var(--line) 60%, var(--panel-alt));
   border-radius: 999px;
   height: 8px;
   overflow: hidden;
@@ -381,66 +422,63 @@ textarea:focus {
 }
 
 .learning-plan {
-  margin-top: 16px;
+  margin-top: 18px;
 }
 
 .learning-plan h3 {
   font-size: 18px;
-  margin: 0 0 10px;
+  margin: 0 0 12px;
 }
 
 .plan-item {
+  background: var(--field);
+  border: 1px solid var(--line);
   border-left: 4px solid var(--teal);
+  border-radius: 8px;
   margin: 0 0 12px;
-  padding: 4px 0 4px 12px;
+  padding: 12px 14px;
 }
 
 .plan-item h4 {
   font-size: 15px;
-  margin: 0 0 4px;
+  margin: 0 0 6px;
 }
 
 .plan-item p,
 .plan-item li {
   color: var(--muted);
   font-size: 13px;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .plan-item p {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
 }
 
 .plan-item ul {
-  margin: 6px 0 0;
+  margin: 7px 0 0;
   padding-left: 18px;
 }
 
-@media (max-width: 1100px) {
-  .workspace {
-    grid-template-columns: 1fr;
-  }
-
-  .input-pane,
-  .agent-pane,
-  .results-pane {
-    min-height: auto;
-  }
-}
-
-@media (max-width: 680px) {
+@media (max-width: 860px) {
   .app-shell {
-    padding: 12px;
+    padding: 16px;
   }
 
-  .topbar {
+  .topbar,
+  .pane-heading {
     align-items: stretch;
     flex-direction: column;
   }
 
-  .top-actions {
+  .top-actions,
+  .agent-actions {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .input-grid {
+    grid-template-columns: 1fr;
   }
 
   .status-strip {
@@ -448,6 +486,17 @@ textarea:focus {
     grid-template-columns: repeat(3, 1fr);
   }
 
+  .message {
+    max-width: 92%;
+  }
+}
+
+@media (max-width: 620px) {
+  .topbar h1 {
+    font-size: 28px;
+  }
+
+  .status-strip,
   .answer-form {
     grid-template-columns: 1fr;
   }
