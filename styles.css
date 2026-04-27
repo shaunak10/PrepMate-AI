@@ -22,18 +22,18 @@ body[data-theme="dark"] {
   color-scheme: dark;
   --ink: #f7f1ff;
   --muted: #cabbd9;
-  --line: #51405f;
-  --panel: #1f1628;
-  --panel-alt: #2a1f35;
+  --line: #2a2a2f;
+  --panel: #000000;
+  --panel-alt: #08080a;
   --page: #000000;
-  --field: #24192d;
-  --agent-bubble: #22172d;
-  --candidate-bubble: #342443;
+  --field: #050506;
+  --agent-bubble: #000000;
+  --candidate-bubble: #0b0b0f;
   --blue: #a98bff;
   --teal: #c0a8ff;
-  --green: #4fc188;
-  --amber: #e2a650;
-  --red: #ff7b7b;
+  --green: #25805b;
+  --amber: #a66405;
+  --red: #b53737;
   --shadow: 0 18px 54px rgba(0, 0, 0, 0.36);
 }
 
@@ -464,6 +464,18 @@ textarea:focus {
 
 .plan-item a:hover {
   text-decoration: underline;
+}
+
+.resource-access {
+  background: color-mix(in srgb, var(--blue) 11%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--blue) 30%, var(--line));
+  border-radius: 999px;
+  color: var(--muted);
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 850;
+  margin-left: 6px;
+  padding: 1px 7px;
 }
 
 .plan-item p {
