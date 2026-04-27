@@ -7,6 +7,7 @@
   --panel-alt: #f6f4fb;
   --page: #eef3f8;
   --field: #fbfdff;
+  --soft-surface: #f8f8fc;
   --agent-bubble: #ffffff;
   --candidate-bubble: #eee9ff;
   --blue: #7c4dff;
@@ -27,6 +28,7 @@ body[data-theme="dark"] {
   --panel-alt: #08080a;
   --page: #000000;
   --field: #050506;
+  --soft-surface: #050506;
   --agent-bubble: #000000;
   --candidate-bubble: #0b0b0f;
   --blue: #a98bff;
@@ -197,7 +199,7 @@ label {
 
 textarea {
   background: var(--field);
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
   border-radius: var(--radius);
   color: var(--ink);
   line-height: 1.48;
@@ -251,7 +253,7 @@ textarea:focus {
 .icon-button {
   aspect-ratio: 1;
   background: var(--panel-alt);
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
   color: var(--ink);
   font-size: 13px;
   width: 40px;
@@ -259,8 +261,8 @@ textarea:focus {
 
 .file-drop {
   align-items: center;
-  background: var(--field);
-  border: 1px dashed color-mix(in srgb, var(--line) 80%, var(--teal));
+  background: var(--soft-surface);
+  border: 1px dashed color-mix(in srgb, var(--teal) 42%, transparent);
   border-radius: var(--radius);
   display: grid;
   gap: 10px;
@@ -314,9 +316,8 @@ textarea:focus {
 }
 
 .chat-log {
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--panel-alt) 94%, transparent), var(--panel-alt));
-  border: 1px solid var(--line);
+  background: transparent;
+  border: 0;
   border-radius: var(--radius);
   display: flex;
   flex-direction: column;
@@ -324,7 +325,7 @@ textarea:focus {
   max-height: 430px;
   min-height: 270px;
   overflow: auto;
-  padding: 14px;
+  padding: 4px 0;
 }
 
 .message {
@@ -337,19 +338,22 @@ textarea:focus {
 .message.agent {
   align-self: flex-start;
   background: var(--agent-bubble);
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--line) 52%, transparent);
 }
 
 .message.candidate {
   align-self: flex-end;
   background: var(--candidate-bubble);
+  border: 1px solid color-mix(in srgb, var(--blue) 18%, transparent);
 }
 
 .answer-form {
+  border-top: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
   display: grid;
   gap: 10px;
   grid-template-columns: 1fr 112px;
   margin-top: 12px;
+  padding-top: 12px;
 }
 
 .answer-form textarea {
@@ -366,9 +370,15 @@ textarea:focus {
   overflow: hidden;
 }
 
+.results-pane .pane-heading {
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  margin-bottom: 14px;
+  padding-bottom: 14px;
+}
+
 #skillMap {
-  background: var(--field);
-  border: 1px solid var(--line);
+  background: transparent;
+  border: 0;
   border-radius: var(--radius);
   display: block;
   height: 196px;
@@ -378,17 +388,22 @@ textarea:focus {
 
 .score-grid {
   display: grid;
-  gap: 12px;
+  gap: 0;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 }
 
 .score-card {
-  background: var(--field);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  background: transparent;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  border-radius: 0;
   display: grid;
   gap: 10px;
   padding: 14px;
+}
+
+.score-card:first-child {
+  border-top: 0;
 }
 
 .score-card h3 {
@@ -427,7 +442,9 @@ textarea:focus {
 }
 
 .learning-plan {
+  border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
   margin-top: 18px;
+  padding-top: 16px;
 }
 
 .learning-plan h3 {
@@ -436,10 +453,10 @@ textarea:focus {
 }
 
 .plan-item {
-  background: var(--field);
-  border: 1px solid var(--line);
+  background: transparent;
+  border: 0;
   border-left: 4px solid var(--teal);
-  border-radius: var(--radius);
+  border-radius: 0;
   margin: 0 0 12px;
   padding: 12px 14px;
 }
