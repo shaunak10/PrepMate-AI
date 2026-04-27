@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Catalyst SkillPath Agent</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Catalyst Prototype</p>
+          <h1>SkillPath Agent</h1>
+        </div>
+        <div class="status-strip" aria-label="Assessment progress">
+          <span id="skillCount">0 skills</span>
+          <span id="gapCount">0 gaps</span>
+          <span id="fitScore">0% fit</span>
+        </div>
+      </header>
+
+      <section class="workspace">
+        <aside class="input-pane" aria-label="Job description and resume inputs">
+          <div class="pane-heading">
+            <div>
+              <p class="eyebrow">Inputs</p>
+              <h2>Role + Candidate</h2>
+            </div>
+            <button id="loadSampleBtn" class="icon-button" type="button" title="Load sample">
+              <span aria-hidden="true">↧</span>
+            </button>
+          </div>
+
+          <label for="jobDescription">Job Description</label>
+          <textarea id="jobDescription" spellcheck="true" placeholder="Paste the JD here..."></textarea>
+
+          <label for="resume">Candidate Resume</label>
+          <textarea id="resume" spellcheck="true" placeholder="Paste the resume here..."></textarea>
+
+          <button id="analyzeBtn" class="primary-action" type="button">Analyze Required Skills</button>
+        </aside>
+
+        <section class="agent-pane" aria-label="Conversational assessment">
+          <div class="pane-heading">
+            <div>
+              <p class="eyebrow">Agent</p>
+              <h2>Conversational Skill Check</h2>
+            </div>
+            <button id="simulateBtn" class="ghost-action" type="button">Demo Answers</button>
+          </div>
+
+          <div id="chatLog" class="chat-log" aria-live="polite">
+            <div class="message agent">
+              Paste a JD and resume, then start the analysis. I will identify role-critical skills and ask one focused scenario question per skill.
+            </div>
+          </div>
+
+          <form id="answerForm" class="answer-form">
+            <textarea id="candidateAnswer" placeholder="Candidate answer..." disabled></textarea>
+            <button id="submitAnswerBtn" type="submit" disabled>Submit</button>
+          </form>
+        </section>
+
+        <section class="results-pane" aria-label="Results and learning plan">
+          <div class="pane-heading">
+            <div>
+              <p class="eyebrow">Output</p>
+              <h2>Scores + Plan</h2>
+            </div>
+            <button id="exportBtn" class="icon-button" type="button" title="Export report">
+              <span aria-hidden="true">⇩</span>
+            </button>
+          </div>
+
+          <canvas id="skillMap" width="640" height="280" aria-label="Skill gap map"></canvas>
+          <div id="scoreCards" class="score-grid"></div>
+          <div id="learningPlan" class="learning-plan"></div>
+        </section>
+      </section>
+    </main>
+
+    <template id="scoreCardTemplate">
+      <article class="score-card">
+        <div>
+          <h3></h3>
+          <p class="skill-meta"></p>
+        </div>
+        <div class="meter" aria-hidden="true"><span></span></div>
+        <p class="score-note"></p>
+      </article>
+    </template>
+
+    <script src="app.js"></script>
+  </body>
+</html>
