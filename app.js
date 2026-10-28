@@ -153,13 +153,21 @@ const DEMO_ANSWERS = [
   "I would inspect the funnel, interview users who dropped off, form a hypothesis about friction, and prioritize the smallest experiment that improves completion without weakening assessment quality."
 ];
 
+const STORAGE_KEYS = {
+  THEME: "skillpath-theme",
+  API_KEY: "prepmate_gemini_api_key",
+  MODEL: "prepmate_gemini_model"
+};
+
 let state = {
   skills: [],
   currentSkillIndex: 0,
   responses: [],
+  evaluations: [],
   report: null,
   interviewStarted: false,
-  awaitingInterviewConsent: false
+  awaitingInterviewConsent: false,
+  usingGemini: false
 };
 
 const els = {
@@ -186,7 +194,8 @@ const els = {
   exportBtn: document.getElementById("exportBtn"),
   skillCount: document.getElementById("skillCount"),
   gapCount: document.getElementById("gapCount"),
-  fitScore: document.getElementById("fitScore")
+  fitScore: document.getElementById("fitScore"),
+  aiStatusBadge: document.getElementById("aiStatusBadge")
 };
 
 const CDN = {
@@ -197,18 +206,163 @@ const CDN = {
 function applyTheme(theme) {
   document.body.dataset.theme = theme;
   els.themeToggleBtn.textContent = theme === "dark" ? "Light" : "Dark";
-  localStorage.setItem("skillpath-theme", theme);
+  localStorage.setItem(STORAGE_KEYS.THEME, theme);
   drawSkillMap(state.report || []);
 }
 
 function initTheme() {
-  const saved = localStorage.getItem("skillpath-theme");
+  const saved = localStorage.getItem(STORAGE_KEYS.THEME);
   const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
   applyTheme(saved || (prefersDark ? "dark" : "light"));
 }
 
 function toggleTheme() {
   applyTheme(document.body.dataset.theme === "dark" ? "light" : "dark");
+}
+
+function getApiBaseUrl() {
+  if (typeof window !== "undefined" && window.location) {
+    if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+      if (window.location.port === "8000") {
+        return "";
+      }
+    }
+  }
+  return "http://localhost:8000";
+}
+
+async function checkBackendStatus() {
+  const badge = els.aiStatusBadge;
+  try {
+    const res = await fetch(`${getApiBaseUrl()}/api/status`, {
+      method: "GET",
+      cache: "no-store"
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.active) {
+        state.backendAvailable = true;
+        state.activeModel = data.model || "gemini-3.5-flash-lite";
+        if (badge) {
+          badge.className = "ai-status-badge ai-status-active";
+          badge.innerHTML = `<span class="status-dot"></span> Gemini AI Active`;
+          badge.title = `Connected to PrepMate backend on port 8000 (${state.activeModel})`;
+        }
+        return true;
+      }
+    }
+  } catch (err) {
+    // Backend server offline or unreachable
+  }
+
+  state.backendAvailable = false;
+  if (badge) {
+    badge.className = "ai-status-badge ai-status-offline";
+    badge.innerHTML = `<span class="status-dot"></span> Offline Heuristic Mode`;
+    badge.title = "Backend server not responding on http://localhost:8000. Start 'node server.js' to enable live Gemini AI.";
+  }
+  return false;
+}
+
+async function analyzeSkillsBackend(jd, resume) {
+  try {
+    const res = await fetch(`${getApiBaseUrl()}/api/analyze-skills`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jd, resume })
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      return { fallback: true, error: `HTTP ${res.status}: ${errText}` };
+    }
+    return await res.json();
+  } catch (err) {
+    return { fallback: true, error: err.message };
+  }
+}
+
+async function evaluateAnswerBackend(skill, answer, jd, resume) {
+  try {
+    const res = await fetch(`${getApiBaseUrl()}/api/evaluate-answer`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ skill, answer, jd, resume })
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      return { fallback: true, error: `HTTP ${res.status}: ${errText}` };
+    }
+    return await res.json();
+  } catch (err) {
+    return { fallback: true, error: err.message };
+  }
+}
+
+async function generateLearningPlanBackend(report, jd, resume) {
+  try {
+    const res = await fetch(`${getApiBaseUrl()}/api/generate-learning-plan`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ report, jd, resume })
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      return { fallback: true, error: `HTTP ${res.status}: ${errText}` };
+    }
+    return await res.json();
+  } catch (err) {
+    return { fallback: true, error: err.message };
+  }
+}
+
+function renderPlanFromAi(planData) {
+  if (!planData || !planData.items || !planData.items.length) {
+    return `<div class="plan-item"><p>Assessment complete. All skills validated at interview-ready proficiency!</p></div>`;
+  }
+
+  const header = planData.summary
+    ? `<p style="margin-bottom: 16px; color: var(--muted); font-size: 13.5px; line-height: 1.5;">${planData.summary}</p>`
+    : "";
+
+  const items = planData.items
+    .map((item) => {
+      const hours = item.hours || Math.max(6, Math.ceil((4.5 - item.score) * 6));
+      const levelDiff =
+        item.difficultyRecommended ||
+        (item.score < 2.8 ? "Beginner Foundations" : item.score < 4.0 ? "Intermediate Applied" : "Advanced Mastery");
+      const diffBadge = `<span class="resource-access" style="font-weight: 600;">${levelDiff}</span>`;
+      const resourcesList = Array.isArray(item.resources) ? item.resources : [];
+      const resources = resourcesList
+        .map((res) => {
+          if (Array.isArray(res)) {
+            const [title, source, time, url, access, diff] = res;
+            const diffTag = diff ? `<span class="resource-access">${diff}</span>` : "";
+            const href =
+              url && url.startsWith("http")
+                ? url
+                : `https://www.google.com/search?q=${encodeURIComponent(title + " " + (source || "course"))}`;
+            return `<li><strong>${title}:</strong> <a href="${href}" target="_blank" rel="noopener noreferrer">${source || "Course Link"}</a> <span class="resource-access">${access || "Free"}</span> ${diffTag} (${time || "Self-paced"})</li>`;
+          } else if (res && typeof res === "object") {
+            const href =
+              res.url && res.url.startsWith("http")
+                ? res.url
+                : `https://www.google.com/search?q=${encodeURIComponent((res.title || "course") + " " + (res.source || ""))}`;
+            const diffTag = res.difficulty ? `<span class="resource-access">${res.difficulty}</span>` : "";
+            return `<li><strong>${res.title || "Study Resource"}:</strong> <a href="${href}" target="_blank" rel="noopener noreferrer">${res.source || res.provider || "Course Link"}</a> <span class="resource-access">${res.access || "Free"}</span> ${diffTag} (${res.time || "Self-paced"})</li>`;
+          }
+          return "";
+        })
+        .join("");
+
+      return `<div class="plan-item">
+      <h4>${item.label} | ${item.score}/5 (${item.level}) • ${hours} hours ${diffBadge}</h4>
+      <p><strong>Focus Path:</strong> ${item.focusPath || "Level up through targeted hands-on practice."}</p>
+      <ul>${resources}<li><strong>Proof task:</strong> ${item.proofTask || "Build a small portfolio project demonstrating this skill."}</li></ul>
+    </div>`;
+    })
+    .join("");
+
+  return header + items;
 }
 
 function normalize(text) {
@@ -412,12 +566,24 @@ function setInterviewControls(mode) {
   els.submitAnswerBtn.disabled = !active;
 }
 
-function addMessage(text, type = "agent") {
+function addMessage(text, type = "agent", isHtml = false) {
   const node = document.createElement("div");
   node.className = `message ${type}`;
-  node.textContent = text;
+  if (isHtml) {
+    node.innerHTML = text;
+  } else if (typeof text === "string" && text.includes("**")) {
+    const formatted = text
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+    node.innerHTML = formatted;
+  } else {
+    node.textContent = text;
+  }
   els.chatLog.appendChild(node);
   els.chatLog.scrollTop = els.chatLog.scrollHeight;
+  return node;
 }
 
 function askCurrentQuestion() {
@@ -426,7 +592,8 @@ function askCurrentQuestion() {
     finishAssessment();
     return;
   }
-  addMessage(`Skill ${state.currentSkillIndex + 1}/${state.skills.length}: ${skill.label}. ${skill.question}`);
+  const categoryBadge = skill.category ? ` [${skill.category}]` : "";
+  addMessage(`Skill ${state.currentSkillIndex + 1}/${state.skills.length}: **${skill.label}**${categoryBadge}\n\n${skill.question}`);
   els.candidateAnswer.disabled = false;
   els.submitAnswerBtn.disabled = false;
   els.candidateAnswer.value = "";
@@ -483,14 +650,23 @@ function buildLearningPlan(report) {
   const planItems = gaps.map((item) => {
     const missing = Math.max(0, 4.2 - item.score);
     const hours = Math.ceil(missing * 7 + (item.level === "Gap" ? 6 : 2));
-    const adjacent = item.adjacent.join(", ");
-    const resources = item.resources
-      .map(([title, source, time, url, access]) => `<li><strong>${title}:</strong> <a href="${url}" target="_blank" rel="noopener noreferrer">${source}</a> <span class="resource-access">${access}</span> (${time})</li>`)
+    const adjacent = Array.isArray(item.adjacent) ? item.adjacent.join(", ") : "Related skills";
+    const resourcesList = Array.isArray(item.resources) ? item.resources : [];
+    const resources = resourcesList
+      .map((res) => {
+        if (Array.isArray(res)) {
+          const [title, source, time, url, access] = res;
+          return `<li><strong>${title}:</strong> <a href="${url}" target="_blank" rel="noopener noreferrer">${source}</a> <span class="resource-access">${access || "Free"}</span> (${time || "Self-paced"})</li>`;
+        } else if (res && typeof res === "object") {
+          return `<li><strong>${res.title || "Study Resource"}:</strong> <a href="${res.url || '#'}" target="_blank" rel="noopener noreferrer">${res.source || res.title}</a> <span class="resource-access">${res.access || "Free"}</span> (${res.time || "Self-paced"})</li>`;
+        }
+        return "";
+      })
       .join("");
     return `<div class="plan-item">
       <h4>${item.label} | ${hours}-${hours + 4} hours</h4>
       <p>Focus path: use adjacent strengths in ${adjacent} to close the gap from ${item.score}/5 to interview-ready proficiency.</p>
-      <ul>${resources}<li><strong>Proof task:</strong> add a small portfolio artifact that demonstrates ${item.label} in the context of this role.</li></ul>
+      <ul>${resources}<li><strong>Proof task:</strong> build a portfolio demonstration exhibiting ${item.label} in production conditions.</li></ul>
     </div>`;
   });
 
@@ -531,30 +707,24 @@ function drawSkillMap(report = []) {
     return;
   }
 
-  const gap = (rect.width - 60) / Math.max(1, report.length - 1);
+  const gap = (rect.width - 60) / Math.max(1, report.length);
+  const barWidth = Math.min(40, gap * 0.6);
+
   report.forEach((item, index) => {
-    const x = 30 + gap * index;
-    const y = 142 - item.score * 24;
+    const x = 30 + gap * index + gap / 2;
+    const barHeight = item.score * 24;
+    const y = 142 - barHeight;
     const color = item.score >= 4.1 ? green : item.score >= 3 ? amber : red;
 
-    if (index > 0) {
-      const prev = report[index - 1];
-      const px = 30 + gap * (index - 1);
-      const py = 142 - prev.score * 24;
-      ctx.strokeStyle = line;
-      ctx.beginPath();
-      ctx.moveTo(px, py);
-      ctx.lineTo(x, y);
-      ctx.stroke();
-    }
-
     ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(x, y, 8, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillRect(x - barWidth / 2, y, barWidth, barHeight);
+
     ctx.fillStyle = ink;
-    ctx.font = "12px system-ui";
+    ctx.font = "bold 12px system-ui";
     ctx.textAlign = "center";
+    ctx.fillText(item.score, x, y - 8);
+
+    ctx.font = "12px system-ui";
     ctx.fillText(item.label.split(" ")[0], x, 164);
   });
 }
@@ -569,34 +739,70 @@ function updateSummary(report = []) {
   els.fitScore.textContent = `${fit}% fit`;
 }
 
-function finishAssessment() {
+async function finishAssessment() {
   const resume = els.resumeText.value;
   const report = state.skills.map((skill, index) => {
-    const resumeResult = resumeSignal(skill, resume);
-    const answerResult = answerSignal(skill, state.responses[index] || "");
-    const score = combinedScore(resumeResult.score, answerResult.score);
+    let resumeScore, resumeEvidence, answerScore, answerEvidence, level;
+
+    const aiEval = state.evaluations[index];
+    if (aiEval) {
+      resumeScore = typeof skill.resumeScore === "number" ? skill.resumeScore : 3.0;
+      resumeEvidence = skill.resumeEvidence || "Analyzed from resume";
+      answerScore = typeof aiEval.score === "number" ? aiEval.score : 3.5;
+      answerEvidence = aiEval.answerEvidence || "Evaluated by Gemini AI";
+    } else {
+      const resumeResult = resumeSignal(skill, resume);
+      const answerResult = answerSignal(skill, state.responses[index] || "");
+      resumeScore = resumeResult.score;
+      resumeEvidence = resumeResult.evidence;
+      answerScore = answerResult.score;
+      answerEvidence = answerResult.evidence;
+    }
+
+    const score = combinedScore(resumeScore, answerScore);
+    level = levelFor(score);
+
     return {
       ...skill,
       score,
-      level: levelFor(score),
-      resumeEvidence: resumeResult.evidence,
-      answerEvidence: answerResult.evidence,
+      level,
+      resumeEvidence,
+      answerEvidence,
       answer: state.responses[index] || ""
     };
   });
 
   state.report = report;
   renderScoreCards(report);
-  els.learningPlan.innerHTML = buildLearningPlan(report);
   drawSkillMap(report);
   updateSummary(report);
-  addMessage("Assessment complete. I generated the proficiency scores, gap analysis, and a personalized adjacent-skill learning plan.");
+
+  if (state.usingGemini) {
+    els.learningPlan.innerHTML = `<div class="plan-item"><p><span class="spinner"></span> Generating courses and growth roadmap calibrated to your exact skill scores...</p></div>`;
+    const planResult = await generateLearningPlanBackend(report, els.jobDescription.value, els.resumeText.value);
+    if (planResult && planResult.success && planResult.data) {
+      state.aiPlanData = planResult.data;
+      els.learningPlan.innerHTML = renderPlanFromAi(planResult.data);
+    } else {
+      state.aiPlanData = null;
+      els.learningPlan.innerHTML = buildLearningPlan(report);
+    }
+  } else {
+    state.aiPlanData = null;
+    els.learningPlan.innerHTML = buildLearningPlan(report);
+  }
+
+  addMessage(
+    state.usingGemini
+      ? "Assessment complete! Google Gemini evaluated your answers against the role requirements and built your score-calibrated learning plan."
+      : "Assessment complete. I generated the proficiency scores, gap analysis, and a personalized adjacent-skill learning plan."
+  );
   state.interviewStarted = false;
   state.awaitingInterviewConsent = false;
   setInterviewControls("idle");
 }
 
-function startAnalysis() {
+async function startAnalysis() {
   const jd = els.jobDescription.value.trim();
   const resume = els.resumeText.value.trim();
   if (!jd || !resume) {
@@ -604,40 +810,135 @@ function startAnalysis() {
     return;
   }
 
+  els.chatLog.innerHTML = "";
+  els.scoreCards.innerHTML = "";
+  els.learningPlan.innerHTML = "";
+  drawSkillMap([]);
+  updateSummary([]);
+  els.analyzeBtn.disabled = true;
+
+  // Check backend server availability
+  await checkBackendStatus();
+
+  const analyzingNode = document.createElement("div");
+  analyzingNode.className = "message agent chat-thinking";
+  analyzingNode.innerHTML = `<span class="spinner"></span> ${
+    state.backendAvailable
+      ? "Gemini AI is analyzing the job description and candidate resume..."
+      : "Analyzing Job Description & Resume..."
+  }`;
+  els.chatLog.appendChild(analyzingNode);
+
+  const result = await analyzeSkillsBackend(jd, resume);
+  analyzingNode.remove();
+
+  if (result && result.success && result.data && result.data.skills && result.data.skills.length > 0) {
+    state.skills = result.data.skills;
+    state.currentSkillIndex = 0;
+    state.responses = [];
+    state.evaluations = [];
+    state.report = null;
+    state.aiPlanData = null;
+    state.interviewStarted = false;
+    state.awaitingInterviewConsent = true;
+    state.usingGemini = true;
+
+    const role = result.data.roleTitle || "Target Role";
+    const skillNames = result.data.skills.map((s) => s.label).join(", ");
+
+    addMessage(`🎯 **Target Role:** ${role}`);
+    if (result.data.matchSummary) {
+      addMessage(result.data.matchSummary);
+    }
+    addMessage(
+      `I identified ${result.data.skills.length} critical competencies: **${skillNames}**.\n\nI’ve crafted practical scenario questions tailored specifically to your background and the role requirements. Ready to begin?`
+    );
+
+    setInterviewControls("awaiting");
+    els.analyzeBtn.disabled = false;
+    document.querySelector(".agent-pane").scrollIntoView({ behavior: "smooth", block: "start" });
+    return;
+  }
+
+  // If Gemini failed or backend is unreachable, explain why to the user
+  if (result && result.error) {
+    addMessage(`⚠️ **Backend Notice:** Could not generate Gemini questions (${result.error}). Running with offline deterministic scanner.`);
+  } else if (!state.backendAvailable) {
+    addMessage(`⚠️ **Backend Notice:** PrepMate Node server is not responding at http://localhost:8000. Running with offline deterministic scanner. Start 'node server.js' to enable live Gemini questions.`);
+  }
+
+  // Fallback heuristic scanner
   const required = inferRequiredSkills(jd);
   const resumeSkills = detectSkills(resume);
   state = {
     skills: required,
     currentSkillIndex: 0,
     responses: [],
+    evaluations: [],
     report: null,
+    aiPlanData: null,
     interviewStarted: false,
-    awaitingInterviewConsent: true
+    awaitingInterviewConsent: true,
+    usingGemini: false
   };
 
-  els.chatLog.innerHTML = "";
   addMessage(
     `I found ${required.length} required skills: ${required.map((skill) => skill.label).join(", ")}. Resume already signals: ${
       resumeSkills.length ? resumeSkills.map((skill) => skill.label).join(", ") : "none of the required skills"
     }. Do you want to start the interview now?`
   );
   addMessage("If you start, I will ask one scenario question per skill. If not, I will keep the detected skill set ready and wait.");
-  els.scoreCards.innerHTML = "";
-  els.learningPlan.innerHTML = "";
-  drawSkillMap([]);
-  updateSummary([]);
+
   setInterviewControls("awaiting");
+  els.analyzeBtn.disabled = false;
   document.querySelector(".agent-pane").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-function submitAnswer(event) {
-  event.preventDefault();
+async function submitAnswer(event) {
+  if (event && event.preventDefault) event.preventDefault();
   const answer = els.candidateAnswer.value.trim();
   if (!answer) return;
+
+  const currentSkill = state.skills[state.currentSkillIndex];
   addMessage(answer, "candidate");
   state.responses.push(answer);
+  els.candidateAnswer.value = "";
+  els.candidateAnswer.disabled = true;
+  els.submitAnswerBtn.disabled = true;
+
+  if (state.usingGemini && currentSkill) {
+    const thinkingNode = document.createElement("div");
+    thinkingNode.className = "message agent chat-thinking";
+    thinkingNode.innerHTML = `<span class="spinner"></span> Evaluating your response...`;
+    els.chatLog.appendChild(thinkingNode);
+    els.chatLog.scrollTop = els.chatLog.scrollHeight;
+
+    const evalResult = await evaluateAnswerBackend(
+      currentSkill,
+      answer,
+      els.jobDescription.value,
+      els.resumeText.value
+    );
+    thinkingNode.remove();
+
+    if (evalResult && evalResult.success && evalResult.data) {
+      const evaluation = evalResult.data;
+      state.evaluations[state.currentSkillIndex] = evaluation;
+
+      const feedbackNode = document.createElement("div");
+      feedbackNode.className = "message agent chat-feedback";
+      feedbackNode.innerHTML = `<span class="chat-feedback-tag">PrepMate Feedback (${evaluation.level} • ${evaluation.score}/5)</span><br/>${evaluation.feedback}`;
+      els.chatLog.appendChild(feedbackNode);
+      els.chatLog.scrollTop = els.chatLog.scrollHeight;
+    }
+  }
+
   state.currentSkillIndex += 1;
-  askCurrentQuestion();
+  if (state.currentSkillIndex < state.skills.length) {
+    askCurrentQuestion();
+  } else {
+    finishAssessment();
+  }
 }
 
 function loadSample() {
@@ -649,9 +950,10 @@ function loadSample() {
   startAnalysis();
 }
 
-function simulateAnswers() {
+async function simulateAnswers() {
   if (!state.skills.length) {
     loadSample();
+    return;
   }
 
   if (!state.interviewStarted) {
@@ -659,13 +961,10 @@ function simulateAnswers() {
   }
 
   while (state.currentSkillIndex < state.skills.length) {
-    const answer = DEMO_ANSWERS[state.currentSkillIndex] || DEMO_ANSWERS[DEMO_ANSWERS.length - 1];
-    addMessage(answer, "candidate");
-    state.responses.push(answer);
-    state.currentSkillIndex += 1;
-    if (state.currentSkillIndex < state.skills.length) askCurrentQuestion();
+    const answer = DEMO_ANSWERS[state.currentSkillIndex % DEMO_ANSWERS.length];
+    els.candidateAnswer.value = answer;
+    await submitAnswer(new Event("submit"));
   }
-  finishAssessment();
 }
 
 function exportReport() {
@@ -674,28 +973,83 @@ function exportReport() {
     return;
   }
 
-  const payload = {
-    generatedAt: new Date().toISOString(),
-    fitScore: els.fitScore.textContent,
-    skills: state.report.map(({ label, category, score, level, resumeEvidence, answerEvidence, answer, resources }) => ({
-      label,
-      category,
-      score,
-      level,
-      resumeEvidence,
-      answerEvidence,
-      answer,
-      resources: resources.map(([title, source, time, url, access]) => ({ title, source, time, url, access }))
-    }))
-  };
+  els.exportBtn.textContent = "Preparing PDF...";
+  els.exportBtn.disabled = true;
 
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "skillpath-assessment-report.json";
-  link.click();
-  URL.revokeObjectURL(url);
+  const chartImage = els.skillMap.toDataURL("image/png");
+
+  const iframe = document.createElement("iframe");
+  iframe.style.position = "absolute";
+  iframe.style.width = "0";
+  iframe.style.height = "0";
+  iframe.style.border = "none";
+  iframe.style.visibility = "hidden";
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentWindow.document;
+
+  doc.open();
+  doc.write(`
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <title>PrepMate-AI-Assessment</title>
+        <style>
+          @page { margin: 15mm; }
+          body { font-family: system-ui, sans-serif; color: #000; padding: 0; margin: 0; line-height: 1.4; box-sizing: border-box; }
+          h1 { font-size: 22px; margin-bottom: 8px; page-break-after: avoid; }
+          h2 { font-size: 18px; color: #444; page-break-after: avoid; }
+          h3 { font-size: 16px; margin-top: 18px; margin-bottom: 12px; page-break-after: avoid; }
+          p { font-size: 13px; margin: 8px 0; }
+          hr { border: 0; border-top: 1px solid #ddd; margin: 16px 0; }
+          .plan-item { border-left: 4px solid #6d5dd3; padding-left: 14px; margin-bottom: 20px; page-break-inside: avoid; }
+          .plan-item h4 { font-size: 14px; margin: 0 0 6px; }
+          .plan-item a { color: #0056b3; text-decoration: underline; font-weight: bold; }
+          .resource-access { font-size: 11px; color: #666; margin-left: 6px; }
+          .score-card-print { page-break-inside: avoid; margin-bottom: 8px; }
+        </style>
+      </head>
+      <body>
+        <h1>PrepMate AI - Assessment Report</h1>
+        <h2>Fit Score: ${els.fitScore.textContent}</h2>
+        <div style="margin: 20px 0; text-align: center; page-break-inside: avoid;">
+          <img src="${chartImage}" style="max-width: 100%; height: auto; border: 1px solid #ddd; border-radius: 8px;" alt="Skill Chart" />
+        </div>
+        <div>
+          <h3 style="page-break-after: avoid;">Complete Scores</h3>
+          ${state.report.map(item => `
+            <div class="score-card-print">
+              <p><strong>${item.label} (${item.category}):</strong> ${item.score}/5 - ${item.level}<br/><small>Resume: ${item.resumeEvidence}. Answer: ${item.answerEvidence}</small></p>
+              <hr/>
+            </div>
+          `).join('')}
+        </div>
+        <div>
+          ${state.aiPlanData ? renderPlanFromAi(state.aiPlanData) : buildLearningPlan(state.report)}
+        </div>
+        <script>
+          window.onload = function() {
+            setTimeout(function() {
+              window.focus();
+              window.print();
+            }, 250);
+          };
+        </script>
+      </body>
+    </html>
+  `);
+  doc.close();
+
+  setTimeout(() => {
+    els.exportBtn.textContent = "Export";
+    els.exportBtn.disabled = false;
+    // We leave the iframe in the DOM shortly so the print dialog completes
+    setTimeout(() => {
+      if (document.body.contains(iframe)) {
+        document.body.removeChild(iframe);
+      }
+    }, 60000);
+  }, 1000);
 }
 
 els.analyzeBtn.addEventListener("click", startAnalysis);
@@ -732,3 +1086,4 @@ window.addEventListener("resize", () => drawSkillMap(state.report || []));
 initTheme();
 setInterviewControls("idle");
 drawSkillMap([]);
+checkBackendStatus();

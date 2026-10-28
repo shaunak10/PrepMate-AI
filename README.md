@@ -58,17 +58,29 @@ flowchart LR
   F --> J["Exportable Report"]
 ```
 
-## Scoring Logic
+## AI Engine: Backend Google Gemini + Fallback Simulation
 
-The prototype uses transparent deterministic scoring so judges can inspect the logic without needing paid API keys.
+PrepMate AI runs a lightweight Node.js backend server that reads your API key securely from a `.env` file without exposing it in the browser UI.
 
-- **Resume intake:** uploads PDF, DOC, or DOCX resumes and converts them into reviewable text.
-- **Skill extraction:** matches job description and resume text against a skill library with aliases.
-- **Resume signal:** rewards direct mentions of a skill and project evidence such as built, created, deployed, implemented, or presented.
-- **Answer signal:** asks one applied scenario question per required skill, then scores answer specificity using skill keywords, concrete experience signals, and uncertainty language.
-- **Combined score:** `35% resume evidence + 65% conversational answer evidence`.
+### 1. Live Google Gemini Mode
+Open [`.env`](.env) in the project root and add your API key from [Google AI Studio](https://aistudio.google.com/app/apikey):
+```env
+GEMINI_API_KEY=AIzaSy...
+GEMINI_MODEL=gemini-3.5-flash-lite
+PORT=8000
+```
+- **Dynamic Skill Extraction:** Parses any arbitrary Job Description and Candidate Resume to identify exact required competencies rather than static presets.
+- **Tailored Scenario Questions:** The LLM crafts questions that directly connect what the candidate built or experienced in their resume with the technical challenges required in the JD.
+- **Intelligent Rubric Evaluation:** Answers are scored with nuanced criteria (Strong, Developing, Gap), noting concrete technical specifics, failure modes, and trade-offs.
+- **Live Conversational Feedback:** PrepMate delivers constructive, encouraging feedback immediately after each question.
+- **Personalized Growth Plans:** Produces adjacent skills, curated resources, and realistic study hours tailored to the candidate's exact gaps.
+
+### 2. Built-in Deterministic Simulation Mode
+If `GEMINI_API_KEY` is left blank in `.env`, PrepMate automatically operates in offline simulation mode:
+- **Resume intake:** Uploads PDF, DOC, or DOCX resumes and converts them into reviewable text.
+- **Skill extraction:** Matches job description and resume text against the built-in skill library with aliases.
+- **Scoring formula:** Combined score = `35% resume evidence + 65% conversational answer evidence`.
 - **Levels:** `Strong >= 4.1`, `Developing >= 3.0`, `Gap < 3.0`.
-- **Learning plan:** prioritizes gaps and developing skills, recommends adjacent skills, linked online courses/resources, and estimated completion time.
 
 ## Repository Submission Checklist
 

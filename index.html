@@ -1,115 +1,128 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Catalyst SkillPath Agent</title>
-    <link rel="stylesheet" href="styles.css" />
-  </head>
-  <body>
-    <main class="app-shell">
-      <header class="topbar">
-        <div>
-          <p class="eyebrow">Catalyst Prototype</p>
-          <h1>SkillPath Agent</h1>
-          <p class="subtitle">Upload the role and resume, run a focused skill interview, then generate a practical learning path.</p>
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PrepMate AI</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div>
+        <h1>PrepMate AI</h1>
+        <p class="subtitle">Get job-ready, the smart way.</p>
+      </div>
+      <div class="top-actions">
+        <span id="aiStatusBadge" class="ai-status-badge" title="AI Backend Status">
+          <span class="status-dot"></span> Checking AI...
+        </span>
+        <button id="themeToggleBtn" class="ghost-action" type="button">Dark</button>
+        <div class="status-strip" aria-label="Assessment progress">
+          <span id="skillCount">0 skills</span>
+          <span id="gapCount">0 gaps</span>
+          <span id="fitScore">0% fit</span>
         </div>
-        <div class="top-actions">
-          <button id="themeToggleBtn" class="ghost-action" type="button">Dark</button>
-          <div class="status-strip" aria-label="Assessment progress">
-            <span id="skillCount">0 skills</span>
-            <span id="gapCount">0 gaps</span>
-            <span id="fitScore">0% fit</span>
+      </div>
+    </header>
+
+    <div class="welcome-banner">
+      <span class="wave">👋</span>
+      <span>Hi, I’m PrepMate</span> — Let’s get you job-ready.
+    </div>
+
+    <section class="workspace">
+      <section class="input-pane flow-section" aria-label="Job description and resume inputs">
+        <div class="pane-heading">
+          <div>
+            <h2>Skill Scan</h2>
           </div>
+          <button id="loadSampleBtn" class="ghost-action" type="button">Sample</button>
         </div>
-      </header>
 
-      <section class="workspace">
-        <section class="input-pane flow-section" aria-label="Job description and resume inputs">
-          <div class="pane-heading">
-            <div>
-              <h2>Role + Candidate Inputs</h2>
-            </div>
-            <button id="loadSampleBtn" class="ghost-action" type="button">Sample</button>
+        <div class="input-grid">
+          <div class="field-group">
+            <label for="jobDescription">Job Description</label>
+            <textarea id="jobDescription" spellcheck="true" placeholder="Paste the JD here..."></textarea>
           </div>
 
-          <div class="input-grid">
-            <div class="field-group">
-              <label for="jobDescription">Job Description</label>
-              <textarea id="jobDescription" spellcheck="true" placeholder="Paste the JD here..."></textarea>
-            </div>
-
-            <div class="field-group">
-              <label for="resumeFile">Candidate Resume</label>
-              <div id="resumeDrop" class="file-drop">
-                <input
-                  id="resumeFile"
-                  type="file"
-                  accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                />
-                <div>
-                  <strong id="resumeFileName">Upload PDF, DOC, or DOCX</strong>
-                  <p id="resumeFileStatus">The extracted resume text can be reviewed before analysis.</p>
-                </div>
-                <button id="clearResumeBtn" class="icon-button" type="button" title="Clear resume">X</button>
+          <div class="field-group">
+            <label for="resumeFile">Candidate Resume</label>
+            <div id="resumeDrop" class="file-drop">
+              <input id="resumeFile" type="file"
+                accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+              <div>
+                <strong id="resumeFileName">Upload PDF, DOC, or DOCX</strong>
+                <p id="resumeFileStatus">The extracted resume text can be reviewed before analysis.</p>
               </div>
-              <textarea id="resumeText" class="resume-preview" spellcheck="true" placeholder="Resume text preview..."></textarea>
+              <button id="clearResumeBtn" class="icon-button" type="button" title="Clear resume">X</button>
             </div>
+            <textarea id="resumeText" class="resume-preview" spellcheck="true"
+              placeholder="Resume text preview..."></textarea>
           </div>
-
-          <button id="analyzeBtn" class="primary-action" type="button">Analyze Required Skills</button>
-        </section>
-
-        <section class="agent-pane flow-section" aria-label="Conversational assessment">
-          <div class="pane-heading">
-            <div>
-              <h2>Conversational Skill Check</h2>
-            </div>
-            <div class="agent-actions">
-              <button id="startInterviewBtn" class="primary-action compact-action" type="button" disabled>Start Interview</button>
-              <button id="declineInterviewBtn" class="ghost-action" type="button" disabled>Not Now</button>
-              <button id="simulateBtn" class="ghost-action" type="button">Demo Answers</button>
-            </div>
-          </div>
-
-          <div id="chatLog" class="chat-log" aria-live="polite">
-            <div class="message agent">
-              Add a JD and resume at the top. After analysis, I will ask whether you want to start the interview before asking any skill questions.
-            </div>
-          </div>
-
-          <form id="answerForm" class="answer-form">
-            <textarea id="candidateAnswer" placeholder="Candidate answer..." disabled></textarea>
-            <button id="submitAnswerBtn" type="submit" disabled>Submit</button>
-          </form>
-        </section>
-
-        <section class="results-pane flow-section" aria-label="Results and learning plan">
-          <div class="pane-heading">
-            <div>
-              <h2>Scores + Personalized Plan</h2>
-            </div>
-            <button id="exportBtn" class="ghost-action" type="button">Export</button>
-          </div>
-
-          <canvas id="skillMap" width="640" height="280" aria-label="Skill gap map"></canvas>
-          <div id="scoreCards" class="score-grid"></div>
-          <div id="learningPlan" class="learning-plan"></div>
-        </section>
-      </section>
-    </main>
-
-    <template id="scoreCardTemplate">
-      <article class="score-card">
-        <div>
-          <h3></h3>
-          <p class="skill-meta"></p>
         </div>
-        <div class="meter" aria-hidden="true"><span></span></div>
-        <p class="score-note"></p>
-      </article>
-    </template>
 
-    <script src="app.js"></script>
-  </body>
+        <button id="analyzeBtn" class="primary-action" type="button">Analyze Required Skills</button>
+      </section>
+
+      <section class="agent-pane flow-section" aria-label="Conversational assessment">
+        <div class="pane-heading">
+          <div>
+            <h2>Prep Chat</h2>
+          </div>
+          <div class="agent-actions">
+            <button id="startInterviewBtn" class="primary-action compact-action" type="button" disabled>Start
+              Interview</button>
+            <button id="declineInterviewBtn" class="ghost-action" type="button" disabled>Not Now</button>
+            <button id="simulateBtn" class="ghost-action" type="button">Demo Answers</button>
+          </div>
+        </div>
+
+        <div id="chatLog" class="chat-log" aria-live="polite">
+          <div class="message agent">
+            Add a JD and resume at the top. After analysis, I will ask whether you want to start the interview before
+            asking any skill questions.
+          </div>
+        </div>
+
+        <form id="answerForm" class="answer-form">
+          <textarea id="candidateAnswer" placeholder="Candidate answer..." disabled></textarea>
+          <button id="submitAnswerBtn" type="submit" disabled>Submit</button>
+        </form>
+      </section>
+
+      <section class="results-pane flow-section" aria-label="Results and learning plan">
+        <div class="pane-heading">
+          <div>
+            <h2>Skill Score</h2>
+          </div>
+          <button id="exportBtn" class="ghost-action" type="button">Export</button>
+        </div>
+
+        <canvas id="skillMap" width="640" height="280" aria-label="Skill gap map"></canvas>
+        <div id="scoreCards" class="score-grid"></div>
+        <div class="pane-heading" style="margin-top: 2rem;">
+          <h2>Growth Plan</h2>
+        </div>
+        <div id="learningPlan" class="learning-plan"></div>
+      </section>
+    </section>
+  </main>
+
+  <template id="scoreCardTemplate">
+    <article class="score-card">
+      <div>
+        <h3></h3>
+        <p class="skill-meta"></p>
+      </div>
+      <div class="meter" aria-hidden="true"><span></span></div>
+      <p class="score-note"></p>
+    </article>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+
 </html>
