@@ -92,15 +92,6 @@ If `GEMINI_API_KEY` is left blank in `.env`, PrepMate automatically operates in 
 - **Scoring formula:** Combined score = `35% resume evidence + 65% conversational answer evidence`.
 - **Levels:** `Strong >= 4.1`, `Developing >= 3.0`, `Gap < 3.0`.
 
-## Repository Submission Checklist
-
-- Public GitHub repo URL
-- Git username
-- Project documentation in this README
-- Demo video link, 3-5 minutes
-- Project site URL from GitHub Pages, Netlify, or Vercel
-- Share access with `hackathon@deccan.ai` before submitting
-
 ## Suggested Demo Script
 
 See [demo-script.md](demo-script.md).
