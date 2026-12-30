@@ -1,29 +1,39 @@
-# Catalyst SkillPath Agent
+# PrepMate AI
 
-An AI-inspired skill assessment prototype for the Catalyst problem statement: given a job description and candidate resume, the agent identifies required skills, asks focused conversational assessment questions, scores proficiency, highlights gaps, and generates a personalized learning plan with adjacent skills, curated resources, and time estimates.
+An AI-powered skill assessment and personalized learning plan agent. Given a job description and candidate resume, PrepMate AI identifies required skills, runs a conversational scenario-based assessment, scores proficiency with rubric-grounded feedback, highlights gaps, and generates a score-calibrated Growth Plan with curated resources, time estimates, and PDF export.
+
+## Features
+
+- **Skill Scan:** Paste any Job Description and upload a PDF, DOC, or DOCX resume (with editable text preview before analysis) or load the built-in sample.
+- **Live Google Gemini + Automatic Offline Fallback:** Powered by a zero-dependency Node.js backend (`server.js`) using `gemini-3.8-flash` with a 12-second per-model timeout and automatic fallback chain (`gemini-3.8-flash` → `gemini-flash-latest` → `gemini-3.7-flash` → `gemini-3.6-flash` → `gemini-3.5-flash-lite`) plus deterministic offline heuristics.
+- **Prep Chat:** Consent-gated interview flow, `"Question X of Y"` progress indicator, tailored scenario questions, transparent fallback notices, **Retry Gemini** button, and matched **Demo Answers**.
+- **Skill Score & Skill Gap Map:** Weighted scoring (`35% resume evidence + 65% answer evidence`), color-coded level badges (`Strong`, `Developing`, `Gap`), canvas bar chart with horizontal guide lines and wrapped 2-line labels, and print-to-PDF report export.
+- **Growth Plan:** Score-calibrated curriculum (`Beginner Foundations`, `Intermediate Applied`, `Advanced Mastery`) with focus paths, linked resources, time estimates, and proof tasks.
+- **Polish & Persistence:** Light/Dark theme toggle, subtle animations (respecting `prefers-reduced-motion`), automatic `localStorage` session persistence, and a **New Session** reset button.
+- **Security Hardening:** Strict static-file allowlist (blocks dotfiles such as `.env` and `.git`), safe path resolution, localhost-only CORS, and HTML/URL sanitization for AI-generated content.
 
 ## Working Prototype
 
-This project is dependency-free and runs as a static web app.
+This project is dependency-free and runs with a lightweight Node.js backend (`server.js`) that serves the web app and integrates with Google Gemini (with automatic offline simulation fallback).
 
 ### Local Setup
 
 ```powershell
-cd C:\Users\Shaunak\Documents\Codex\2026-04-27\problem-statement-for-catalyst-ai-powered
-python -m http.server 8000
+npm start
+```
+
+Or run directly:
+
+```powershell
+node server.js
 ```
 
 Open `http://localhost:8000` in a browser.
 
-You can also open `index.html` directly, but the local server is closer to how it behaves when deployed.
+### Security Notes
 
-### Deploy
-
-Use any static host:
-
-- GitHub Pages: publish the repository root.
-- Netlify: drag/drop the folder or connect the GitHub repo.
-- Vercel: import the repo as a static project.
+- Your `GEMINI_API_KEY` stays strictly on the Node.js backend in `.env` (excluded via `.gitignore`).
+- `server.js` serves only explicitly allowlisted public assets (`index.html`, `app.js`, `styles.css`, `favicon.ico`) and restricts CORS to `localhost` / `127.0.0.1`.
 
 ## Demo Flow
 
@@ -33,7 +43,7 @@ Use any static host:
 4. Start the interview, decline for later, or click **Demo Answers** for the walkthrough.
 5. Complete the scenario-based questions.
 6. Review skill scores, gap labels, adjacent-skill learning plan, resources, and time estimates.
-7. Export the JSON report.
+7. Export the PDF report.
 
 The app also includes a dark/light theme toggle. The selected theme is stored in the browser for the next visit.
 
@@ -66,7 +76,7 @@ PrepMate AI runs a lightweight Node.js backend server that reads your API key se
 Open [`.env`](.env) in the project root and add your API key from [Google AI Studio](https://aistudio.google.com/app/apikey):
 ```env
 GEMINI_API_KEY=AIzaSy...
-GEMINI_MODEL=gemini-3.5-flash-lite
+GEMINI_MODEL=gemini-3.8-flash
 PORT=8000
 ```
 - **Dynamic Skill Extraction:** Parses any arbitrary Job Description and Candidate Resume to identify exact required competencies rather than static presets.

@@ -8,7 +8,7 @@ function loadEnv() {
   const envPath = path.join(ROOT_DIR, ".env");
   const env = {
     GEMINI_API_KEY: process.env.GEMINI_API_KEY || "",
-    GEMINI_MODEL: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+    GEMINI_MODEL: process.env.GEMINI_MODEL || "gemini-3.8-flash",
     PORT: process.env.PORT || "8000"
   };
 
@@ -61,12 +61,24 @@ function readRequestBody(req) {
   });
 }
 
-function sendJson(res, statusCode, data) {
-  res.writeHead(statusCode, {
-    "Content-Type": "application/json",
-    "Access-Control-Allow-Origin": "*",
+function getCorsHeaders(req) {
+  const origin = req && req.headers ? req.headers.origin : "";
+  const allowed = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin || "");
+  const headers = {
     "Access-Control-Allow-Headers": "Content-Type",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
+  };
+  if (allowed) {
+    headers["Access-Control-Allow-Origin"] = origin;
+    headers["Vary"] = "Origin";
+  }
+  return headers;
+}
+
+function sendJson(res, statusCode, data, req) {
+  res.writeHead(statusCode, {
+    "Content-Type": "application/json",
+    ...getCorsHeaders(req)
   });
   res.end(JSON.stringify(data));
 }
@@ -74,22 +86,25 @@ function sendJson(res, statusCode, data) {
 async function callGemini(apiKey, requestedModel, prompt, systemInstruction = "") {
   const preferred =
     !requestedModel || requestedModel.includes("1.5") || requestedModel.includes("2.0")
-      ? "gemini-3.5-flash-lite"
+      ? "gemini-3.8-flash"
       : requestedModel;
 
   const candidateModels = Array.from(
     new Set([
       preferred,
-      "gemini-3.5-flash-lite",
-      "gemini-3.5-flash",
+      "gemini-3.8-flash",
+      "gemini-flash-latest",
+      "gemini-3.7-flash",
       "gemini-3.6-flash",
-      "gemini-flash-latest"
+      "gemini-3.5-flash-lite"
     ])
   );
 
   let lastError = null;
 
   for (const model of candidateModels) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
@@ -115,7 +130,8 @@ async function callGemini(apiKey, requestedModel, prompt, systemInstruction = ""
       const response = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(bodyPayload)
+        body: JSON.stringify(bodyPayload),
+        signal: controller.signal
       });
 
       if (!response.ok) {
@@ -132,10 +148,14 @@ async function callGemini(apiKey, requestedModel, prompt, systemInstruction = ""
       if (!text) throw new Error(`[Model ${model}] Empty response received.`);
 
       const cleaned = text.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
+      console.log(`[PrepMate Server] Gemini call succeeded using model: ${model}`);
       return JSON.parse(cleaned);
     } catch (err) {
-      lastError = err;
-      console.warn(`Attempt with ${model} failed: ${err.message}. Trying next candidate model...`);
+      const reason = err?.name === "AbortError" ? `[Model ${model}] Request timed out after 12s` : err.message;
+      lastError = err?.name === "AbortError" ? new Error(reason) : err;
+      console.warn(`Attempt with ${model} failed: ${reason}. Trying next candidate model...`);
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 
@@ -144,11 +164,7 @@ async function callGemini(apiKey, requestedModel, prompt, systemInstruction = ""
 
 const server = http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") {
-    res.writeHead(204, {
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Headers": "Content-Type",
-      "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
-    });
+    res.writeHead(204, getCorsHeaders(req));
     return res.end();
   }
 
@@ -161,8 +177,8 @@ const server = http.createServer(async (req, res) => {
     const hasKey = Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim());
     return sendJson(res, 200, {
       active: hasKey,
-      model: env.GEMINI_MODEL || "gemini-3.5-flash-lite"
-    });
+      model: env.GEMINI_MODEL || "gemini-3.8-flash"
+    }, req);
   }
 
   // Backend API: Skill & Scenario Question Generation
@@ -173,7 +189,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         fallback: true,
         message: "No GEMINI_API_KEY found in .env. Using built-in deterministic engine."
-      });
+      }, req);
     }
 
     try {
@@ -204,6 +220,7 @@ Instructions:
    - "resumeScore": a realistic score from 1.0 to 5.0 based strictly on resume evidence (1.0 = not found, 3.0 = mentioned coursework/projects, 4.5+ = demonstrated production impact).
    - "question": a practical, applied scenario question.
      CRITICAL: Specifically compare or connect what the candidate actually built or learned in their resume with the real challenges required in the Job Description. Ask how they would solve a realistic scenario, make architectural trade-offs, or handle edge cases.
+   - "sampleAnswer": a realistic 2-3 sentence candidate answer directly addressing this specific question at the candidate's current resume level (used for demo walkthroughs).
    - "adjacent": array of 2-3 adjacent skills (e.g. ["Vector Databases", "Prompt Evaluation"]).
    - "resources": array of 2-3 learning resources, each formatted as [title, provider_name, duration_hours, url, "Free" | "Paid optional"].
 3. Provide a role title and a 2-sentence candidate match summary.
@@ -220,6 +237,7 @@ Return ONLY a JSON object matching this schema:
       "resumeScore": 3.2,
       "resumeEvidence": "...",
       "question": "...",
+      "sampleAnswer": "...",
       "adjacent": ["...", "..."],
       "resources": [
         ["Title", "Source", "X-Y hours", "https://...", "Free"]
@@ -228,10 +246,10 @@ Return ONLY a JSON object matching this schema:
   ]
 }`;
 
-      console.log(`[PrepMate Server] Analyzing JD and Resume with Gemini (${env.GEMINI_MODEL || "gemini-3.5-flash-lite"})...`);
+      console.log(`[PrepMate Server] Analyzing JD and Resume with Gemini (${env.GEMINI_MODEL || "gemini-3.8-flash"})...`);
       const aiData = await callGemini(
         apiKey,
-        env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+        env.GEMINI_MODEL || "gemini-3.8-flash",
         prompt,
         "You are an expert technical interviewer outputting valid structured JSON."
       );
@@ -241,13 +259,13 @@ Return ONLY a JSON object matching this schema:
         success: true,
         fallback: false,
         data: aiData
-      });
+      }, req);
     } catch (err) {
       console.error("Gemini API Error in /api/analyze-skills:", err);
       return sendJson(res, 200, {
         fallback: true,
         error: err.message
-      });
+      }, req);
     }
   }
 
@@ -256,7 +274,7 @@ Return ONLY a JSON object matching this schema:
     const env = loadEnv();
     const apiKey = (env.GEMINI_API_KEY || "").trim();
     if (!apiKey) {
-      return sendJson(res, 200, { fallback: true });
+      return sendJson(res, 200, { fallback: true }, req);
     }
 
     try {
@@ -305,7 +323,7 @@ Return ONLY a JSON object:
       console.log(`[PrepMate Server] Evaluating answer for skill "${skill?.label || 'Unknown'}"...`);
       const evalData = await callGemini(
         apiKey,
-        env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+        env.GEMINI_MODEL || "gemini-3.8-flash",
         prompt,
         "You are an objective and encouraging technical interviewer providing structured feedback."
       );
@@ -315,13 +333,13 @@ Return ONLY a JSON object:
         success: true,
         fallback: false,
         data: evalData
-      });
+      }, req);
     } catch (err) {
       console.error("Gemini API Error in /api/evaluate-answer:", err);
       return sendJson(res, 200, {
         fallback: true,
         error: err.message
-      });
+      }, req);
     }
   }
 
@@ -330,7 +348,7 @@ Return ONLY a JSON object:
     const env = loadEnv();
     const apiKey = (env.GEMINI_API_KEY || "").trim();
     if (!apiKey) {
-      return sendJson(res, 200, { fallback: true });
+      return sendJson(res, 200, { fallback: true }, req);
     }
 
     try {
@@ -394,7 +412,7 @@ Return ONLY a JSON object:
       console.log(`[PrepMate Server] Generating score-calibrated learning plan for ${report?.length || 0} skills...`);
       const planData = await callGemini(
         apiKey,
-        env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+        env.GEMINI_MODEL || "gemini-3.8-flash",
         prompt,
         "You are an expert technical curriculum planner outputting structured JSON."
       );
@@ -404,21 +422,36 @@ Return ONLY a JSON object:
         success: true,
         fallback: false,
         data: planData
-      });
+      }, req);
     } catch (err) {
       console.error("Gemini API Error in /api/generate-learning-plan:", err);
       return sendJson(res, 200, {
         fallback: true,
         error: err.message
-      });
+      }, req);
     }
   }
 
-  // Static File Serving
-  let filePath = pathname === "/" ? path.join(ROOT_DIR, "index.html") : path.join(ROOT_DIR, pathname);
+  // Static File Serving (strict allowlist + dotfile block + safe path resolution)
+  const PUBLIC_FILES = new Set(["index.html", "app.js", "styles.css", "favicon.ico"]);
+  let decodedPath;
+  try {
+    decodedPath = decodeURIComponent(pathname);
+  } catch (_) {
+    res.writeHead(400, { "Content-Type": "text/plain" });
+    return res.end("Bad Request");
+  }
 
-  // Security: prevent path traversal outside root
-  if (!filePath.startsWith(ROOT_DIR)) {
+  const requestedRel = decodedPath === "/" ? "index.html" : decodedPath.replace(/^\/+/, "");
+  const pathSegments = requestedRel.split(/[\\/]/);
+  if (pathSegments.some((seg) => seg.startsWith(".") || seg === "..") || !PUBLIC_FILES.has(requestedRel)) {
+    res.writeHead(404, { "Content-Type": "text/plain" });
+    return res.end("Not Found");
+  }
+
+  const resolvedRoot = path.resolve(ROOT_DIR);
+  const filePath = path.resolve(resolvedRoot, requestedRel);
+  if (filePath !== resolvedRoot && !filePath.startsWith(resolvedRoot + path.sep)) {
     res.writeHead(403, { "Content-Type": "text/plain" });
     return res.end("Forbidden");
   }

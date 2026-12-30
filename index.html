@@ -20,6 +20,7 @@
           <span class="status-dot"></span> Checking AI...
         </span>
         <button id="themeToggleBtn" class="ghost-action" type="button">Dark</button>
+        <button id="newSessionBtn" class="ghost-action" type="button" title="Clear saved session">New Session</button>
         <div class="status-strip" aria-label="Assessment progress">
           <span id="skillCount">0 skills</span>
           <span id="gapCount">0 gaps</span>
@@ -71,14 +72,17 @@
         <div class="pane-heading">
           <div>
             <h2>Prep Chat</h2>
+            <p id="interviewProgressText" class="progress-text" hidden></p>
           </div>
           <div class="agent-actions">
+            <button id="retryGeminiBtn" class="ghost-action" type="button" hidden>Retry Gemini</button>
             <button id="startInterviewBtn" class="primary-action compact-action" type="button" disabled>Start
               Interview</button>
             <button id="declineInterviewBtn" class="ghost-action" type="button" disabled>Not Now</button>
             <button id="simulateBtn" class="ghost-action" type="button">Demo Answers</button>
           </div>
         </div>
+        <div id="interviewProgressBar" class="progress-track" hidden><span></span></div>
 
         <div id="chatLog" class="chat-log" aria-live="polite">
           <div class="message agent">
@@ -103,7 +107,7 @@
 
         <canvas id="skillMap" width="640" height="280" aria-label="Skill gap map"></canvas>
         <div id="scoreCards" class="score-grid"></div>
-        <div class="pane-heading" style="margin-top: 2rem;">
+        <div class="pane-heading growth-heading">
           <h2>Growth Plan</h2>
         </div>
         <div id="learningPlan" class="learning-plan"></div>
@@ -113,9 +117,12 @@
 
   <template id="scoreCardTemplate">
     <article class="score-card">
-      <div>
-        <h3></h3>
-        <p class="skill-meta"></p>
+      <div class="score-card-header">
+        <div>
+          <h3></h3>
+          <p class="skill-meta"></p>
+        </div>
+        <span class="level-badge"></span>
       </div>
       <div class="meter" aria-hidden="true"><span></span></div>
       <p class="score-note"></p>

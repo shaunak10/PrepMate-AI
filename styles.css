@@ -43,6 +43,10 @@ body[data-theme="dark"] {
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -74,6 +78,13 @@ button:not(:disabled):hover {
 button:disabled {
   cursor: not-allowed;
   opacity: 0.55;
+}
+
+button:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
 }
 
 .app-shell {
@@ -207,11 +218,12 @@ button:disabled {
   padding: 6px 14px;
   border-radius: 99px;
   border: 1px solid var(--line);
-  background: var(--surface);
+  background: var(--panel);
   color: var(--muted);
   transition: all 0.2s ease;
   user-select: none;
   line-height: 1;
+  white-space: nowrap;
 }
 
 .ai-status-badge .status-dot {
@@ -231,6 +243,7 @@ button:disabled {
 .ai-status-badge.ai-status-active .status-dot {
   background: var(--green);
   box-shadow: 0 0 8px color-mix(in srgb, var(--green) 70%, transparent);
+  animation: statusPulse 2.4s ease-in-out infinite;
 }
 
 .ai-status-badge.ai-status-offline {
@@ -274,6 +287,7 @@ button:disabled {
   min-width: 82px;
   padding: 8px 10px;
   text-align: center;
+  white-space: nowrap;
 }
 
 .workspace {
@@ -304,6 +318,57 @@ button:disabled {
   box-shadow: var(--shadow);
   min-width: 0;
   padding: 24px 28px;
+  animation: sectionRise 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.agent-pane {
+  animation-delay: 70ms;
+}
+
+.results-pane {
+  animation-delay: 140ms;
+}
+
+@keyframes sectionRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cardRise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes msgIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes statusPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--green) 55%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--green) 0%, transparent);
+  }
 }
 
 .pane-heading {
@@ -468,12 +533,44 @@ textarea:focus {
   padding: 4px 0;
 }
 
+.progress-text {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  margin: 4px 0 0;
+}
+
+.progress-track {
+  background: color-mix(in srgb, var(--line) 60%, var(--panel-alt));
+  border-radius: 999px;
+  height: 6px;
+  margin: -6px 0 12px;
+  overflow: hidden;
+  width: 100%;
+}
+
+.progress-track span {
+  background: linear-gradient(90deg, var(--teal), var(--blue));
+  display: block;
+  height: 100%;
+  transition: width 250ms ease;
+  width: 0%;
+}
+
+.chat-fallback-note {
+  background: color-mix(in srgb, var(--amber) 10%, var(--panel)) !important;
+  border-left: 3px solid var(--amber) !important;
+  color: var(--muted);
+  font-size: 12px !important;
+}
+
 .message {
-  border-radius: var(--radius);
-  line-height: 1.48;
-  max-width: 78%;
-  padding: 12px 13px;
+  border-radius: 10px;
+  line-height: 1.5;
+  max-width: 80%;
+  padding: 12px 15px;
   white-space: pre-wrap;
+  animation: msgIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .message.agent {
@@ -522,34 +619,77 @@ textarea:focus {
   border: 0;
   border-radius: var(--radius);
   display: block;
-  height: 196px;
+  height: 204px;
   margin-bottom: 16px;
   width: 100%;
 }
 
+.growth-heading {
+  margin-top: 2rem;
+}
+
 .score-grid {
   display: grid;
-  gap: 0;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
 }
 
 .score-card {
-  background: transparent;
-  border: 0;
-  border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
-  border-radius: 0;
+  background: var(--field);
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: 10px;
   display: grid;
   gap: 10px;
-  padding: 14px;
+  padding: 16px;
+  animation: cardRise 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
 }
 
-.score-card:first-child {
-  border-top: 0;
+.score-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--teal) 45%, var(--line));
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--teal) 10%, transparent);
+}
+
+.score-card-header {
+  align-items: flex-start;
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
 }
 
 .score-card h3 {
   font-size: 14px;
   margin: 0 0 4px;
+}
+
+.level-badge {
+  border-radius: 999px;
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  padding: 5px 9px;
+  white-space: nowrap;
+}
+
+.level-badge.strong {
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--green) 38%, transparent);
+  color: var(--green);
+}
+
+.level-badge.developing {
+  background: color-mix(in srgb, var(--amber) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--amber) 38%, transparent);
+  color: var(--amber);
+}
+
+.level-badge.gap {
+  background: color-mix(in srgb, var(--red) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--red) 38%, transparent);
+  color: var(--red);
 }
 
 .skill-meta,
@@ -572,6 +712,7 @@ textarea:focus {
   display: block;
   height: 100%;
   width: 0;
+  transition: width 700ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .meter span.mid {
@@ -594,12 +735,19 @@ textarea:focus {
 }
 
 .plan-item {
-  background: transparent;
-  border: 0;
+  background: var(--field);
+  border: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
   border-left: 4px solid var(--teal);
-  border-radius: 0;
+  border-radius: 0 8px 8px 0;
   margin: 0 0 12px;
-  padding: 12px 14px;
+  padding: 14px 16px;
+  animation: cardRise 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 180ms ease, border-color 180ms ease;
+}
+
+.plan-item:hover {
+  transform: translateX(3px);
+  border-color: color-mix(in srgb, var(--teal) 45%, var(--line));
 }
 
 .plan-item h4 {
@@ -610,8 +758,12 @@ textarea:focus {
 .plan-item p,
 .plan-item li {
   color: var(--muted);
-  font-size: 12px;
-  line-height: 1.45;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.plan-item li {
+  margin-bottom: 5px;
 }
 
 .plan-item a {
@@ -736,4 +888,12 @@ textarea:focus {
 
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

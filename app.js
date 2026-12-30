@@ -155,9 +155,51 @@ const DEMO_ANSWERS = [
 
 const STORAGE_KEYS = {
   THEME: "skillpath-theme",
-  API_KEY: "prepmate_gemini_api_key",
-  MODEL: "prepmate_gemini_model"
+  SESSION: "prepmate-session-v1"
 };
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function safeUrl(url, fallbackQuery) {
+  if (typeof url === "string" && /^https?:\/\//i.test(url.trim())) {
+    return escapeHtml(url.trim());
+  }
+  return `https://www.google.com/search?q=${encodeURIComponent(fallbackQuery || "programming course")}`;
+}
+
+function trimTrailingPeriod(text) {
+  return String(text ?? "").trim().replace(/\.+$/, "");
+}
+
+function pickDemoAnswer(skill, index) {
+  if (skill && typeof skill.sampleAnswer === "string" && skill.sampleAnswer.trim()) {
+    return skill.sampleAnswer.trim();
+  }
+  const matchers = [
+    { keys: ["python", "pandas", "numpy", "csv", "automation", "fastapi", "flask"], idx: 0 },
+    { keys: ["sql", "database", "cohort", "query", "schema", "postgres", "mysql"], idx: 1 },
+    { keys: ["machine learning", "ml", "model", "train", "classification", "regression", "scikit"], idx: 2 },
+    { keys: ["llm", "rag", "prompt", "agent", "rubric", "hallucination", "openai", "gemini"], idx: 3 },
+    { keys: ["javascript", "react", "frontend", "web", "ui", "state", "typescript", "node"], idx: 4 },
+    { keys: ["cloud", "docker", "deploy", "container", "aws", "gcp", "azure", "ci/cd", "serverless"], idx: 5 },
+    { keys: ["communication", "stakeholder", "present", "tradeoff", "documentation", "limitation"], idx: 6 },
+    { keys: ["product", "funnel", "roadmap", "priorit", "metric", "user", "experiment"], idx: 7 }
+  ];
+  const labelText = normalize(`${skill?.label || ""} ${skill?.category || ""}`);
+  const labelMatch = matchers.find((m) => m.keys.some((k) => labelText.includes(k)));
+  if (labelMatch) return DEMO_ANSWERS[labelMatch.idx];
+
+  const questionText = normalize(skill?.question || "");
+  const questionMatch = matchers.find((m) => m.keys.some((k) => questionText.includes(k)));
+  return DEMO_ANSWERS[questionMatch ? questionMatch.idx : index % DEMO_ANSWERS.length];
+}
 
 let state = {
   skills: [],
@@ -184,6 +226,10 @@ const els = {
   declineInterviewBtn: document.getElementById("declineInterviewBtn"),
   simulateBtn: document.getElementById("simulateBtn"),
   themeToggleBtn: document.getElementById("themeToggleBtn"),
+  newSessionBtn: document.getElementById("newSessionBtn"),
+  retryGeminiBtn: document.getElementById("retryGeminiBtn"),
+  interviewProgressText: document.getElementById("interviewProgressText"),
+  interviewProgressBar: document.getElementById("interviewProgressBar"),
   chatLog: document.getElementById("chatLog"),
   answerForm: document.getElementById("answerForm"),
   candidateAnswer: document.getElementById("candidateAnswer"),
@@ -242,7 +288,7 @@ async function checkBackendStatus() {
       const data = await res.json();
       if (data.active) {
         state.backendAvailable = true;
-        state.activeModel = data.model || "gemini-3.5-flash-lite";
+        state.activeModel = data.model || "gemini-3.8-flash";
         if (badge) {
           badge.className = "ai-status-badge ai-status-active";
           badge.innerHTML = `<span class="status-dot"></span> Gemini AI Active`;
@@ -321,43 +367,37 @@ function renderPlanFromAi(planData) {
   }
 
   const header = planData.summary
-    ? `<p style="margin-bottom: 16px; color: var(--muted); font-size: 13.5px; line-height: 1.5;">${planData.summary}</p>`
+    ? `<p style="margin-bottom: 16px; color: var(--muted); font-size: 13.5px; line-height: 1.5;">${escapeHtml(planData.summary)}</p>`
     : "";
 
   const items = planData.items
     .map((item) => {
-      const hours = item.hours || Math.max(6, Math.ceil((4.5 - item.score) * 6));
+      const hours = Number(item.hours) || Math.max(6, Math.ceil((4.5 - Number(item.score || 0)) * 6));
       const levelDiff =
         item.difficultyRecommended ||
         (item.score < 2.8 ? "Beginner Foundations" : item.score < 4.0 ? "Intermediate Applied" : "Advanced Mastery");
-      const diffBadge = `<span class="resource-access" style="font-weight: 600;">${levelDiff}</span>`;
+      const diffBadge = `<span class="resource-access" style="font-weight: 600;">${escapeHtml(levelDiff)}</span>`;
       const resourcesList = Array.isArray(item.resources) ? item.resources : [];
       const resources = resourcesList
         .map((res) => {
           if (Array.isArray(res)) {
             const [title, source, time, url, access, diff] = res;
-            const diffTag = diff ? `<span class="resource-access">${diff}</span>` : "";
-            const href =
-              url && url.startsWith("http")
-                ? url
-                : `https://www.google.com/search?q=${encodeURIComponent(title + " " + (source || "course"))}`;
-            return `<li><strong>${title}:</strong> <a href="${href}" target="_blank" rel="noopener noreferrer">${source || "Course Link"}</a> <span class="resource-access">${access || "Free"}</span> ${diffTag} (${time || "Self-paced"})</li>`;
+            const diffTag = diff ? `<span class="resource-access">${escapeHtml(diff)}</span>` : "";
+            const href = safeUrl(url, `${title || "course"} ${source || ""}`);
+            return `<li><strong>${escapeHtml(title)}:</strong> <a href="${href}" target="_blank" rel="noopener noreferrer">${escapeHtml(source || "Course Link")}</a> <span class="resource-access">${escapeHtml(access || "Free")}</span> ${diffTag} (${escapeHtml(time || "Self-paced")})</li>`;
           } else if (res && typeof res === "object") {
-            const href =
-              res.url && res.url.startsWith("http")
-                ? res.url
-                : `https://www.google.com/search?q=${encodeURIComponent((res.title || "course") + " " + (res.source || ""))}`;
-            const diffTag = res.difficulty ? `<span class="resource-access">${res.difficulty}</span>` : "";
-            return `<li><strong>${res.title || "Study Resource"}:</strong> <a href="${href}" target="_blank" rel="noopener noreferrer">${res.source || res.provider || "Course Link"}</a> <span class="resource-access">${res.access || "Free"}</span> ${diffTag} (${res.time || "Self-paced"})</li>`;
+            const href = safeUrl(res.url, `${res.title || "course"} ${res.source || res.provider || ""}`);
+            const diffTag = res.difficulty ? `<span class="resource-access">${escapeHtml(res.difficulty)}</span>` : "";
+            return `<li><strong>${escapeHtml(res.title || "Study Resource")}:</strong> <a href="${href}" target="_blank" rel="noopener noreferrer">${escapeHtml(res.source || res.provider || "Course Link")}</a> <span class="resource-access">${escapeHtml(res.access || "Free")}</span> ${diffTag} (${escapeHtml(res.time || "Self-paced")})</li>`;
           }
           return "";
         })
         .join("");
 
       return `<div class="plan-item">
-      <h4>${item.label} | ${item.score}/5 (${item.level}) • ${hours} hours ${diffBadge}</h4>
-      <p><strong>Focus Path:</strong> ${item.focusPath || "Level up through targeted hands-on practice."}</p>
-      <ul>${resources}<li><strong>Proof task:</strong> ${item.proofTask || "Build a small portfolio project demonstrating this skill."}</li></ul>
+      <h4>${escapeHtml(item.label)} | ${escapeHtml(item.score)}/5 (${escapeHtml(item.level)}) • ${hours} hours ${diffBadge}</h4>
+      <p><strong>Focus Path:</strong> ${escapeHtml(item.focusPath || "Level up through targeted hands-on practice.")}</p>
+      <ul>${resources}<li><strong>Proof task:</strong> ${escapeHtml(item.proofTask || "Build a small portfolio project demonstrating this skill.")}</li></ul>
     </div>`;
     })
     .join("");
@@ -520,7 +560,7 @@ function inferRequiredSkills(jd) {
 
 function resumeSignal(skill, resume) {
   const normalized = normalize(resume);
-  const matchedAliases = skill.aliases.filter((alias) => normalized.includes(alias));
+  const matchedAliases = (skill.aliases || []).filter((alias) => normalized.includes(alias));
   const projectEvidence = ["built", "created", "project", "deployed", "implemented", "designed", "presented"].filter((word) =>
     normalized.includes(word)
   ).length;
@@ -533,7 +573,7 @@ function resumeSignal(skill, resume) {
 
 function answerSignal(skill, answer) {
   const normalized = normalize(answer);
-  const keywordHits = skill.keywords.filter((keyword) => normalized.includes(keyword));
+  const keywordHits = (skill.keywords || []).filter((keyword) => normalized.includes(keyword));
   const concreteSignals = ["i built", "i used", "we used", "because", "tradeoff", "validated", "tested", "deployed"].filter((phrase) =>
     normalized.includes(phrase)
   );
@@ -586,12 +626,111 @@ function addMessage(text, type = "agent", isHtml = false) {
   return node;
 }
 
+function updateInterviewProgress(current, total, done = false) {
+  if (!els.interviewProgressText || !els.interviewProgressBar) return;
+  if (!total) {
+    els.interviewProgressText.hidden = true;
+    els.interviewProgressBar.hidden = true;
+    return;
+  }
+  const clamped = Math.min(current, total);
+  const pct = done ? 100 : Math.round((clamped / total) * 100);
+  els.interviewProgressText.hidden = false;
+  els.interviewProgressBar.hidden = false;
+  els.interviewProgressText.textContent = done
+    ? `Completed ${total} of ${total} questions`
+    : `Question ${Math.min(clamped + 1, total)} of ${total}`;
+  const fill = els.interviewProgressBar.querySelector("span");
+  if (fill) fill.style.width = `${pct}%`;
+}
+
+function setRetryVisible(visible) {
+  if (els.retryGeminiBtn) els.retryGeminiBtn.hidden = !visible;
+}
+
+function saveSession() {
+  try {
+    const payload = {
+      jd: els.jobDescription.value,
+      resume: els.resumeText.value,
+      resumeFileName: els.resumeFileName.textContent,
+      resumeFileStatus: els.resumeFileStatus.textContent,
+      skills: state.skills,
+      report: state.report,
+      aiPlanData: state.aiPlanData || null,
+      usingGemini: state.usingGemini,
+      savedAt: Date.now()
+    };
+    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(payload));
+  } catch (_) {}
+}
+
+function restoreSession() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.SESSION);
+    if (!raw) return false;
+    const saved = JSON.parse(raw);
+    if (!saved || !Array.isArray(saved.report) || !saved.report.length) return false;
+
+    els.jobDescription.value = saved.jd || "";
+    els.resumeText.value = saved.resume || "";
+    if (saved.resumeFileName) els.resumeFileName.textContent = saved.resumeFileName;
+    if (saved.resumeFileStatus) els.resumeFileStatus.textContent = saved.resumeFileStatus;
+
+    state.skills = Array.isArray(saved.skills) ? saved.skills : saved.report;
+    state.report = saved.report;
+    state.aiPlanData = saved.aiPlanData || null;
+    state.usingGemini = Boolean(saved.usingGemini);
+    state.interviewStarted = false;
+    state.awaitingInterviewConsent = false;
+
+    renderScoreCards(saved.report);
+    drawSkillMap(saved.report);
+    updateSummary(saved.report);
+    els.learningPlan.innerHTML = state.aiPlanData
+      ? renderPlanFromAi(state.aiPlanData)
+      : buildLearningPlan(saved.report);
+    updateInterviewProgress(saved.report.length, saved.report.length, true);
+    addMessage("Restored your last saved assessment. Click **New Session** to start fresh.");
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function clearSession() {
+  localStorage.removeItem(STORAGE_KEYS.SESSION);
+  els.jobDescription.value = "";
+  clearResume();
+  state = {
+    skills: [],
+    currentSkillIndex: 0,
+    responses: [],
+    evaluations: [],
+    report: null,
+    aiPlanData: null,
+    interviewStarted: false,
+    awaitingInterviewConsent: false,
+    usingGemini: false
+  };
+  els.chatLog.innerHTML = "";
+  addMessage("Add a JD and resume at the top. After analysis, I will ask whether you want to start the interview before asking any skill questions.");
+  els.scoreCards.innerHTML = "";
+  els.learningPlan.innerHTML = "";
+  drawSkillMap([]);
+  updateSummary([]);
+  updateInterviewProgress(0, 0);
+  setRetryVisible(false);
+  setInterviewControls("idle");
+}
+
 function askCurrentQuestion() {
   const skill = state.skills[state.currentSkillIndex];
   if (!skill) {
     finishAssessment();
     return;
   }
+  updateInterviewProgress(state.currentSkillIndex, state.skills.length);
   const categoryBadge = skill.category ? ` [${skill.category}]` : "";
   addMessage(`Skill ${state.currentSkillIndex + 1}/${state.skills.length}: **${skill.label}**${categoryBadge}\n\n${skill.question}`);
   els.candidateAnswer.disabled = false;
@@ -628,15 +767,28 @@ function renderScoreCards(report = []) {
   els.scoreCards.innerHTML = "";
   const template = document.getElementById("scoreCardTemplate");
 
-  report.forEach((item) => {
+  report.forEach((item, index) => {
     const card = template.content.cloneNode(true);
+    const article = card.querySelector(".score-card");
+    if (article) article.style.animationDelay = `${Math.min(index * 55, 330)}ms`;
     card.querySelector("h3").textContent = item.label;
-    card.querySelector(".skill-meta").textContent = `${item.category} | ${item.level} | ${item.score}/5`;
+    card.querySelector(".skill-meta").textContent = `${item.category} • ${item.score}/5`;
+    const badge = card.querySelector(".level-badge");
+    if (badge) {
+      badge.textContent = item.level;
+      badge.classList.add(item.level.toLowerCase());
+    }
     const meter = card.querySelector(".meter span");
-    meter.style.width = `${(item.score / 5) * 100}%`;
+    const targetWidth = `${(item.score / 5) * 100}%`;
+    meter.style.width = "0%";
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        meter.style.width = targetWidth;
+      });
+    });
     if (item.score < 3) meter.classList.add("low");
     else if (item.score < 4.1) meter.classList.add("mid");
-    card.querySelector(".score-note").textContent = `Resume: ${item.resumeEvidence}. Answer: ${item.answerEvidence}.`;
+    card.querySelector(".score-note").textContent = `Resume: ${trimTrailingPeriod(item.resumeEvidence)}. Answer: ${trimTrailingPeriod(item.answerEvidence)}.`;
     els.scoreCards.appendChild(card);
   });
 }
@@ -656,21 +808,45 @@ function buildLearningPlan(report) {
       .map((res) => {
         if (Array.isArray(res)) {
           const [title, source, time, url, access] = res;
-          return `<li><strong>${title}:</strong> <a href="${url}" target="_blank" rel="noopener noreferrer">${source}</a> <span class="resource-access">${access || "Free"}</span> (${time || "Self-paced"})</li>`;
+          const href = safeUrl(url, `${title || "course"} ${source || ""}`);
+          return `<li><strong>${escapeHtml(title)}:</strong> <a href="${href}" target="_blank" rel="noopener noreferrer">${escapeHtml(source)}</a> <span class="resource-access">${escapeHtml(access || "Free")}</span> (${escapeHtml(time || "Self-paced")})</li>`;
         } else if (res && typeof res === "object") {
-          return `<li><strong>${res.title || "Study Resource"}:</strong> <a href="${res.url || '#'}" target="_blank" rel="noopener noreferrer">${res.source || res.title}</a> <span class="resource-access">${res.access || "Free"}</span> (${res.time || "Self-paced"})</li>`;
+          const href = safeUrl(res.url, `${res.title || "course"} ${res.source || ""}`);
+          return `<li><strong>${escapeHtml(res.title || "Study Resource")}:</strong> <a href="${href}" target="_blank" rel="noopener noreferrer">${escapeHtml(res.source || res.title)}</a> <span class="resource-access">${escapeHtml(res.access || "Free")}</span> (${escapeHtml(res.time || "Self-paced")})</li>`;
         }
         return "";
       })
       .join("");
     return `<div class="plan-item">
-      <h4>${item.label} | ${hours}-${hours + 4} hours</h4>
-      <p>Focus path: use adjacent strengths in ${adjacent} to close the gap from ${item.score}/5 to interview-ready proficiency.</p>
-      <ul>${resources}<li><strong>Proof task:</strong> build a portfolio demonstration exhibiting ${item.label} in production conditions.</li></ul>
+      <h4>${escapeHtml(item.label)} | ${hours}-${hours + 4} hours</h4>
+      <p>Focus path: use adjacent strengths in ${escapeHtml(adjacent)} to close the gap from ${escapeHtml(item.score)}/5 to interview-ready proficiency.</p>
+      <ul>${resources}<li><strong>Proof task:</strong> build a portfolio demonstration exhibiting ${escapeHtml(item.label)} in production conditions.</li></ul>
     </div>`;
   });
 
   return `<h3>Learning Plan</h3>${planItems.join("")}`;
+}
+
+function wrapChartLabel(label, maxChars = 12) {
+  const words = String(label || "").trim().split(/\s+/);
+  if (!words.length) return [""];
+  const lines = [];
+  let current = "";
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (candidate.length <= maxChars) {
+      current = candidate;
+    } else {
+      if (current) lines.push(current);
+      current = word.length > maxChars ? `${word.slice(0, maxChars - 1)}…` : word;
+      if (lines.length === 1) break;
+    }
+  }
+  if (current && lines.length < 2) lines.push(current);
+  if (lines.length === 2 && words.join(" ").length > lines.join(" ").length && !lines[1].endsWith("…")) {
+    lines[1] = lines[1].length >= maxChars ? `${lines[1].slice(0, maxChars - 1)}…` : `${lines[1]}…`;
+  }
+  return lines;
 }
 
 function drawSkillMap(report = []) {
@@ -687,12 +863,26 @@ function drawSkillMap(report = []) {
   const amber = styles.getPropertyValue("--amber").trim();
   const red = styles.getPropertyValue("--red").trim();
   canvas.width = Math.max(320, Math.floor(rect.width * ratio));
-  canvas.height = Math.floor(180 * ratio);
+  canvas.height = Math.floor(196 * ratio);
   ctx.scale(ratio, ratio);
-  ctx.clearRect(0, 0, rect.width, 180);
+  ctx.clearRect(0, 0, rect.width, 196);
 
   ctx.fillStyle = field;
-  ctx.fillRect(0, 0, rect.width, 180);
+  ctx.fillRect(0, 0, rect.width, 196);
+
+  // Subtle horizontal guide lines for 1-5 scale
+  ctx.strokeStyle = line;
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = 0.45;
+  for (let level = 1; level <= 5; level += 1) {
+    const gy = 142 - level * 24;
+    ctx.beginPath();
+    ctx.moveTo(24, gy);
+    ctx.lineTo(rect.width - 16, gy);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
   ctx.strokeStyle = line;
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -708,24 +898,36 @@ function drawSkillMap(report = []) {
   }
 
   const gap = (rect.width - 60) / Math.max(1, report.length);
-  const barWidth = Math.min(40, gap * 0.6);
+  const barWidth = Math.min(44, gap * 0.6);
 
   report.forEach((item, index) => {
     const x = 30 + gap * index + gap / 2;
-    const barHeight = item.score * 24;
+    const barHeight = Math.max(2, item.score * 24);
     const y = 142 - barHeight;
     const color = item.score >= 4.1 ? green : item.score >= 3 ? amber : red;
+    const r = Math.min(5, barWidth / 2, barHeight);
 
     ctx.fillStyle = color;
-    ctx.fillRect(x - barWidth / 2, y, barWidth, barHeight);
+    ctx.beginPath();
+    ctx.moveTo(x - barWidth / 2, 142);
+    ctx.lineTo(x - barWidth / 2, y + r);
+    ctx.quadraticCurveTo(x - barWidth / 2, y, x - barWidth / 2 + r, y);
+    ctx.lineTo(x + barWidth / 2 - r, y);
+    ctx.quadraticCurveTo(x + barWidth / 2, y, x + barWidth / 2, y + r);
+    ctx.lineTo(x + barWidth / 2, 142);
+    ctx.closePath();
+    ctx.fill();
 
     ctx.fillStyle = ink;
     ctx.font = "bold 12px system-ui";
     ctx.textAlign = "center";
     ctx.fillText(item.score, x, y - 8);
 
-    ctx.font = "12px system-ui";
-    ctx.fillText(item.label.split(" ")[0], x, 164);
+    ctx.font = "11px system-ui";
+    const lines = wrapChartLabel(item.label, Math.max(8, Math.floor(gap / 7)));
+    lines.forEach((lineText, lineIndex) => {
+      ctx.fillText(lineText, x, 162 + lineIndex * 14);
+    });
   });
 }
 
@@ -792,6 +994,8 @@ async function finishAssessment() {
     els.learningPlan.innerHTML = buildLearningPlan(report);
   }
 
+  updateInterviewProgress(report.length, report.length, true);
+  saveSession();
   addMessage(
     state.usingGemini
       ? "Assessment complete! Google Gemini evaluated your answers against the role requirements and built your score-calibrated learning plan."
@@ -815,6 +1019,8 @@ async function startAnalysis() {
   els.learningPlan.innerHTML = "";
   drawSkillMap([]);
   updateSummary([]);
+  updateInterviewProgress(0, 0);
+  setRetryVisible(false);
   els.analyzeBtn.disabled = true;
 
   // Check backend server availability
@@ -854,6 +1060,7 @@ async function startAnalysis() {
       `I identified ${result.data.skills.length} critical competencies: **${skillNames}**.\n\nI’ve crafted practical scenario questions tailored specifically to your background and the role requirements. Ready to begin?`
     );
 
+    setRetryVisible(false);
     setInterviewControls("awaiting");
     els.analyzeBtn.disabled = false;
     document.querySelector(".agent-pane").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -862,8 +1069,10 @@ async function startAnalysis() {
 
   // If Gemini failed or backend is unreachable, explain why to the user
   if (result && result.error) {
+    setRetryVisible(true);
     addMessage(`⚠️ **Backend Notice:** Could not generate Gemini questions (${result.error}). Running with offline deterministic scanner.`);
   } else if (!state.backendAvailable) {
+    setRetryVisible(true);
     addMessage(`⚠️ **Backend Notice:** PrepMate Node server is not responding at http://localhost:8000. Running with offline deterministic scanner. Start 'node server.js' to enable live Gemini questions.`);
   }
 
@@ -927,8 +1136,14 @@ async function submitAnswer(event) {
 
       const feedbackNode = document.createElement("div");
       feedbackNode.className = "message agent chat-feedback";
-      feedbackNode.innerHTML = `<span class="chat-feedback-tag">PrepMate Feedback (${evaluation.level} • ${evaluation.score}/5)</span><br/>${evaluation.feedback}`;
+      feedbackNode.innerHTML = `<span class="chat-feedback-tag">PrepMate Feedback (${escapeHtml(evaluation.level)} • ${escapeHtml(evaluation.score)}/5)</span><br/>${escapeHtml(evaluation.feedback)}`;
       els.chatLog.appendChild(feedbackNode);
+      els.chatLog.scrollTop = els.chatLog.scrollHeight;
+    } else {
+      const fallbackNode = document.createElement("div");
+      fallbackNode.className = "message agent chat-fallback-note";
+      fallbackNode.textContent = "Live evaluation unavailable for this answer — it will be scored offline using heuristic rules.";
+      els.chatLog.appendChild(fallbackNode);
       els.chatLog.scrollTop = els.chatLog.scrollHeight;
     }
   }
@@ -961,7 +1176,8 @@ async function simulateAnswers() {
   }
 
   while (state.currentSkillIndex < state.skills.length) {
-    const answer = DEMO_ANSWERS[state.currentSkillIndex % DEMO_ANSWERS.length];
+    const currentSkill = state.skills[state.currentSkillIndex];
+    const answer = pickDemoAnswer(currentSkill, state.currentSkillIndex);
     els.candidateAnswer.value = answer;
     await submitAnswer(new Event("submit"));
   }
@@ -1019,7 +1235,7 @@ function exportReport() {
           <h3 style="page-break-after: avoid;">Complete Scores</h3>
           ${state.report.map(item => `
             <div class="score-card-print">
-              <p><strong>${item.label} (${item.category}):</strong> ${item.score}/5 - ${item.level}<br/><small>Resume: ${item.resumeEvidence}. Answer: ${item.answerEvidence}</small></p>
+              <p><strong>${escapeHtml(item.label)} (${escapeHtml(item.category)}):</strong> ${escapeHtml(item.score)}/5 - ${escapeHtml(item.level)}<br/><small>Resume: ${escapeHtml(trimTrailingPeriod(item.resumeEvidence))}. Answer: ${escapeHtml(trimTrailingPeriod(item.answerEvidence))}.</small></p>
               <hr/>
             </div>
           `).join('')}
@@ -1060,6 +1276,8 @@ els.simulateBtn.addEventListener("click", simulateAnswers);
 els.answerForm.addEventListener("submit", submitAnswer);
 els.exportBtn.addEventListener("click", exportReport);
 els.themeToggleBtn.addEventListener("click", toggleTheme);
+els.newSessionBtn.addEventListener("click", clearSession);
+els.retryGeminiBtn.addEventListener("click", startAnalysis);
 els.resumeFile.addEventListener("change", (event) => handleResumeFile(event.target.files[0]));
 els.clearResumeBtn.addEventListener("click", (event) => {
   event.preventDefault();
@@ -1085,5 +1303,7 @@ window.addEventListener("resize", () => drawSkillMap(state.report || []));
 
 initTheme();
 setInterviewControls("idle");
-drawSkillMap([]);
+if (!restoreSession()) {
+  drawSkillMap([]);
+}
 checkBackendStatus();
